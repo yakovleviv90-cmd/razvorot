@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="description" content="Параметрические развёртки упаковки в SVG и PDF в масштабе 1:1.">
+  <meta name="theme-color" content="#e8e8e8">
+  <title>Разворот — развёртки упаковки</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 10h8V4h8v6h8v12h-8v6h-8v-6H4z' fill='none' stroke='%23151515' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">К развёртке</a>
+  <header class="topline wrap">
+    <h1 class="site-title"><a href="./"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h6v4h4v6h-4v4H5v-4H1V5h4zm1 1v4H2v4h4v4h4v-4h4V6h-4V2z"/></svg>Разворот</a></h1>
+    <nav aria-label="Действия">
+      <button class="text-button" id="show-presets" type="button">Мои размеры</button>
+      <button class="text-button" id="show-import" type="button">Открыть чертёж</button>
+    </nav>
+  </header>
+
+  <main class="wrap workspace" id="workspace">
+    <section class="sidebar" aria-labelledby="catalog-heading">
+      <div class="catalog">
+        <div class="heading-line">
+          <h2 id="catalog-heading">Каталог</h2>
+          <span id="catalog-count" class="measure"></span>
+        </div>
+        <label class="sr-only" for="catalog-search">Поиск конструкции</label>
+        <input id="catalog-search" type="search" placeholder="Название или код" autocomplete="off">
+        <label class="sr-only" for="family-filter">Семейство упаковки</label>
+        <select id="family-filter"><option value="">Все семейства</option></select>
+        <div class="filters" id="catalog-modes" aria-label="Наличие расчёта">
+          <button type="button" class="tab" id="only-ready" aria-pressed="true">С расчётом</button>
+          <button type="button" class="tab" id="show-all" aria-pressed="false">Весь реестр</button>
+        </div>
+        <ul class="catalog-list" id="catalog-list" aria-label="Конструкции"></ul>
+      </div>
+    </section>
+
+    <section class="drawing" aria-labelledby="drawing-heading">
+      <div class="drawing-head">
+        <h2 id="drawing-heading">Четырёхклапанный короб</h2>
+        <p class="drawing-code measure" id="drawing-code"></p>
+      </div>
+      <div class="stage">
+        <div class="stage-tools">
+          <span class="measure">Развёртка</span>
+          <div class="zoom" aria-label="Масштаб предпросмотра">
+            <button type="button" id="zoom-out" aria-label="Уменьшить"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7h10v2H3z"/></svg></button>
+            <button type="button" id="zoom-fit">По листу</button>
+            <button type="button" id="zoom-in" aria-label="Увеличить"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3h2v4h4v2H9v4H7V9H3V7h4z"/></svg></button>
+          </div>
+        </div>
+        <div class="artwork-plane" id="drawing-plane"></div>
+        <div class="stage-foot">
+          <div class="legend" id="legend" aria-label="Линии чертежа"></div>
+          <output class="measure" id="drawing-size"></output>
+        </div>
+      </div>
+      <div class="drawing-meta">
+        <p id="drawing-note"></p>
+        <a id="drawing-source" target="_blank" rel="noopener noreferrer" hidden>Источник</a>
+      </div>
+      <button class="button button-outline" id="card-import" type="button" hidden>Загрузить SVG поставщика</button>
+      <p id="error" class="message error" role="alert" hidden></p>
+      <div class="downloads">
+        <div class="export-title">
+          <h3>Экспорт 1:1</h3>
+          <label><input id="include-guides" type="checkbox" checked> Со служебными линиями</label>
+        </div>
+        <div class="download-buttons">
+          <button class="button" id="download-svg" type="button">Скачать SVG <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7h2v2H9v2H7v-2H5V8h2zM1 10h2v4h10v-4h2v6H1z"/></svg></button>
+          <button class="button button-outline" id="download-pdf" type="button">Скачать PDF <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7h2v2H9v2H7v-2H5V8h2zM1 10h2v4h10v-4h2v6H1z"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section class="parameters" id="parameter-panel" aria-labelledby="parameters-heading">
+      <div class="heading-line">
+        <h2 id="parameters-heading">Размеры</h2>
+        <span class="measure">мм</span>
+      </div>
+      <form id="parameters" novalidate></form>
+      <div class="parameters-actions">
+        <button class="text-button" id="reset" type="button">Сбросить размеры</button>
+        <button class="text-button" id="save-preset" type="button">Сохранить</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p id="privacy-note">Размеры сохраняются в браузере. Открытые чертежи обрабатываются на этом устройстве.</p>
+    <p>«Разворот»</p>
+  </footer>
+
+  <dialog id="presets-dialog">
+    <form method="dialog" class="dialog-close"><button type="submit" class="text-button">Закрыть</button></form>
+    <h2>Мои размеры</h2>
+    <ul class="presets-list" id="presets-list"></ul>
+    <p id="presets-empty">Здесь появятся сохранённые наборы размеров.</p>
+    <div class="dialog-actions">
+      <button class="button" type="button" id="export-presets">Выгрузить настройки</button>
+      <button class="button button-outline" type="button" id="import-presets">Загрузить настройки</button>
+      <input type="file" id="presets-file" accept=".json,application/json" hidden>
+    </div>
+    <p class="message" id="presets-message" role="status" hidden></p>
+  </dialog>
+
+  <dialog id="import-dialog">
+    <form method="dialog" class="dialog-close"><button type="submit" class="text-button">Закрыть</button></form>
+    <h2>Чертёж поставщика</h2>
+    <p id="import-context" hidden></p>
+    <p>Выбери SVG с кривыми и физическим размером страницы. Файл откроется в браузере.</p>
+    <label for="import-name">Название в каталоге</label>
+    <input id="import-name" type="text" maxlength="160" placeholder="По умолчанию — имя файла">
+    <label class="save-drawing"><input id="import-save" type="checkbox" checked> <span id="import-save-label">Добавить в мои чертежи</span></label>
+    <label for="import-role">Линии без указанного назначения</label>
+    <select id="import-role">
+      <option value="guide">Служебные линии</option>
+      <option value="cut">Линии реза</option>
+    </select>
+    <label for="supplier-file">Файл SVG</label>
+    <input type="file" id="supplier-file" accept=".svg,image/svg+xml">
+    <p class="message error" id="import-message" role="status" hidden></p>
+  </dialog>
+  <output id="feedback" class="toast" aria-live="polite" hidden></output>
+</body>
+</html>
