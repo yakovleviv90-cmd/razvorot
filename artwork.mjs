@@ -10,6 +10,7 @@ import { QrCode, QrSegment } from './artwork-qr.mjs';
 import { styles } from './artwork-palettes.mjs';
 import { panelDirection, panelPresets } from './artwork-panel-directions.mjs';
 import { defaultLeading, leadingBlock, validateLeading } from './artwork-leading.mjs';
+import { coffeeTemplate, coffeeFields, coffeeDesigns, coffeeDesign, coffeeDecoration, coffeeFaceSlots } from './coffee-design.mjs';
 import { assignProductFields, demoLogo, fieldInPreset, studioExample, studioPattern, studioSystem, systemsForTemplate, warehouseContour, warehouseRibbon } from './artwork-studio.mjs';
 
 export const artworkVersion = 1;
@@ -21,6 +22,7 @@ export const fields = [
   ['manufacturer','Производитель',150], ['sku','Артикул',60],
   ['barcode','Цифры штрихкода',13], ['qr','Содержимое QR',330],
   ['batch','Партия',50], ['quantity','Количество',50],
+  ...coffeeFields,
 ];
 export const warehouse = id => id.startsWith('gost-9142-a');
 export function presetsFor(id) {
@@ -46,13 +48,17 @@ function composedPresets(id) {
     {id:'pouch-story',name:'Окно в центре'}];
   if (id==='cup-artwork'||id==='label-cone') return [{id:'repeat',name:'Логотип и подпись'},{id:'info',name:'Логотип, узор и QR'},
     {id:'cup-orbit',name:'Полосы вокруг стакана'}];
+  if (id===coffeeTemplate) return [
+    {id:'repeat',name:'Название по центру'},{id:'info',name:'Название и информация'},
+    ...coffeeDesigns.map(({id,name})=>({id,name})),
+  ];
   return [{ id: 'repeat', name: 'Название по центру' }, { id: 'info', name: 'Название и информация' }];
 }
 
 export function defaultArtwork() {
   return {
     preset: 'info', style: 'plain', font: defaultFontId, bodyFont:'', showTech: true, barcodeType: 'ean13', manual: false,
-    studio:'', demoFields:{}, leading:{},
+    studio:'', demoFields:{}, leading:{}, guidePalette:'',
     content: Object.fromEntries(fields.map(([key]) => [key, ''])),
     enabled: Object.fromEntries(fields.map(([key]) => [key, true])),
     rotations: Object.fromEntries([...fields.map(([key]) => key),'blank'].map(key => [key,0])),
@@ -109,6 +115,7 @@ export function validateArtwork(value, id) {
     if (isPanel(value.placements?.[key])) clean.placements[key]=value.placements[key];
   }
   clean.style = styles.some(style => style.id === value.style) ? value.style : clean.style;
+  if (value.guidePalette===clean.style) clean.guidePalette=clean.style;
   if (systemsForTemplate(id).some(system=>system.id===value.studio)||id==='partition-grid'&&value.studio==='internal') clean.studio=value.studio;
   if (value.font && !googleFonts.some(item => item.id === value.font)) throw new Error('Шрифт сохранённого проекта отсутствует в каталоге.');
   clean.font = value.font || clean.font;
@@ -212,6 +219,48 @@ function linesFor(text, width, size, weight, fonts) {
     lines.push(line);
   }
   return lines;
+}
+
+function* coffeeLines(text,width,size,weight,fonts) {
+  const first=linesFor(text,width,size,weight,fonts);
+  if (first.length<=4) yield first;
+  if (text.includes('\n')||first.length<2) return;
+  const words=text.trim().split(/\s+/), choices=[];
+  function collect(start,lines) {
+    if (choices.length>=100||lines.length===4) return;
+    for (let end=start+1;end<=words.length;end++) {
+      const line=words.slice(start,end).join(' ');
+      if (textWidth(line,size,weight,fonts)>width-.4) break;
+      if (end===words.length) {choices.push([...lines,line]);break;}
+      if (!/^(?:—|–|-|и|в|с|для)$/i.test(words[end-1])) collect(end,[...lines,line]);
+    }
+  }
+  collect(0,[]);
+  choices.sort((a,b)=>a.length-b.length||
+    a.reduce((score,line)=>score+(width-textWidth(line,size,weight,fonts))**2,0)-
+    b.reduce((score,line)=>score+(width-textWidth(line,size,weight,fonts))**2,0));
+  yield* choices;
+}
+
+function coffeeTextShape(text,width,height,size,weight,fonts,step,role) {
+  const title=role==='title';
+  const variants=title?coffeeLines(text,width,size,weight,fonts):[linesFor(text,width,size,weight,fonts)];
+  let failure=new Error('Слишком много строк. Сократи поле или увеличь панель.');
+  for (const lines of variants) {
+    if (lines.length>(title?4:2)) continue;
+    const rows=lines.map(line=>{
+      const glyphs=[];
+      return {advance:textWidth(line,size,weight,fonts),ink:outlineText(line,0,0,size,weight,fonts,glyphs),glyphs};
+    });
+    for (const leading of title&&step<95?[step,95]:[step]) {
+      try {
+        const block=leadingBlock(rows,size,leading,width,role);
+        if (block.height>height) throw new Error('Не хватает высоты. Сократи поле или увеличь панель.');
+        return block;
+      } catch (error) { failure=error; }
+    }
+  }
+  throw failure;
 }
 
 function eanBlock(value, type) {
@@ -377,6 +426,11 @@ function blockContent(content, logos, width, height, style, center, manual, barc
     const maxWidth = turn%180 ? height : width;
     const role=key==='title'?'title':'body';
     const percent=heading.leading?.[role];
+    if (heading.coffeeTitle&&role==='title') {
+      const block=coffeeTextShape(text,maxWidth,height,size,weight,fonts,percent??90,role);
+      items.push(rotateBlock({w:block.width,h:block.height,draw:()=>[fill(style.ink,block.ink)]},turn));
+      return;
+    }
     const lines=linesFor(text,maxWidth,size,weight,fonts);
     if (percent!==undefined) {
       const needsGlyphBounds=role==='title'&&heading.preciseTitle&&lines.length>1;
@@ -418,6 +472,10 @@ function blockContent(content, logos, width, height, style, center, manual, barc
     titleSize=Math.min(titleSize,line/longest*.96);
   }
   addText(content.title,700,Math.max(heading.studio ? 4.2 : 3.2,titleSize),'title');
+  for (const [key,label] of coffeeFields) {
+    if (content[key]) addText(key==='netWeight'||key==='productType'?content[key]:label+' · '+content[key],
+      key==='netWeight'?700:400,key==='netWeight'?4.2:3.3,key);
+  }
   addText(content.description,400, Math.max(2.9, Math.min(heading.cover ? 6.4 : 5.5,width*(heading.cover?.046:.035))),'description');
   addText(content.details,400,heading.back ? Math.max(3.1,Math.min(5.2,width*.057)) : 3.1,'details');
   if (content.manufacturer) addText(content.manufacturer,400,3.1,'manufacturer');
@@ -475,6 +533,63 @@ function blockContent(content, logos, width, height, style, center, manual, barc
   return art;
 }
 
+function coffeeFace(zone,design,data,logos,style,settings,fonts,report) {
+  const slots=coffeeFaceSlots[design.id];
+  const art=[];
+  function slot(key) {
+    const [x,y,w,h]=slots[key];
+    return {x:x*zone.w,y:y*zone.h,w:w*zone.w,h:h*zone.h};
+  }
+  function place(block,room,align) {
+    const left=room.x+(align==='center'?(room.w-block.w)/2:align==='right'?room.w-block.w:0);
+    const top=room.y+(room.h-block.h)/2;
+    art.push(...block.draw().map(item=>({...item,commands:mapCommands(item.commands,(x,y)=>toWorld(zone,x+left,y+top))})));
+  }
+  if (logos.length) {
+    const room=slot('logo'), width=room.w/logos.length;
+    const logoInk=design.id==='coffee-color'?style.paper:style.ink;
+    logos.forEach((logo,index)=>{
+      try {
+        const logoRoom={...room,x:room.x+index*width,w:width};
+        const block=logoBlock(logo,width,room.h,logoInk,{widthRatio:.86,heightRatio:.78,sourceLimit:50});
+        place(block,logoRoom,'left');
+      } catch (reason) { report(zone,reason.message); }
+    });
+  }
+  function text(key,text,target,desired,weight,align,ink) {
+    if (!text) return;
+    const room=slot(target), turn=quarterTurn(settings.rotations[key]);
+    const w=turn%180?room.h:room.w, h=turn%180?room.w:room.h;
+    const title=key==='title',min=title?6:key==='netWeight'?3.4:2.9;
+    const max=Math.max(min,desired);
+    const step=title?settings.leading?.title??defaultLeading.title:settings.leading?.body??defaultLeading.body;
+    let failure;
+    for (const ratio of [1,.93,.85,.77,.68,.59,.51,.43,.35,.29,.23]) {
+      const size=Math.max(min,max*ratio);
+      try {
+        const block=coffeeTextShape(text,w,h,size,weight,fonts,step,title?'title':'body');
+        place(rotateBlock({w:block.width,h:block.height,draw:()=>[fill(ink,block.ink)]},turn),room,align);
+        return;
+      } catch (error) { failure=error; }
+      if(size===min)break;
+    }
+    report(zone,fields.find(([field])=>field===key)[1]+'. '+failure.message);
+  }
+  const color=design.id==='coffee-color';
+  const footer=color?style.paper:style.ink;
+  if(color&&data.origin) {
+    const room=slot('origin');
+    const pad=Math.min(3,room.w*.05);
+    art.push(fill(style.ink,polygonRect(zone.x+room.x-pad,zone.y+room.y,room.w+pad*2,room.h)));
+    text('origin',data.origin,'origin',Math.min(4.4,zone.w*.053),700,'left',style.paper);
+  }
+  text('productType',data.productType,'type',Math.min(5.2,zone.w*.06),700,slots.align,style.ink);
+  text('title',data.title,'title',Math.min(28,zone.w*slots.size*(settings.titleScale??1)),700,slots.align,style.ink);
+  text('netWeight',data.netWeight,'mass',Math.min(10,zone.w*.108),700,'left',footer);
+  text('roast',data.roast,'mark',Math.min(4.2,zone.w*.047),400,'right',footer);
+  return art;
+}
+
 function generatedGraphic(geometry, clip, graphic, settings) {
   const {rotation, seed, complexity, scale, density}=settings;
   const signature=JSON.stringify(graphic==='illustration' ? [graphic,rotation,seed,complexity] : [graphic,rotation,scale,density]);
@@ -523,6 +638,7 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     ...Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,outputInk(color,config)]))};
   const side=zones.find(z=>z.key==='side'), back=zones.find(z=>z.key==='back');
   const contour=id==='gost-9142-a'&&settings.preset==='cover-contour';
+  const coffee=id===coffeeTemplate&&coffeeDesign(settings.preset);
   const specialized=contour ? warehouseContour(zones,style,targets[0]?.clip)
     : surfaceDirection(settings.preset,zones,style,{id,values,geometry,clip:targets[0]?.clip});
   const direction=specialized??directionPlan(settings.preset,zones,style,{...settings,color:style.accent});
@@ -578,7 +694,7 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
       key==='qr' ? settings.content[key] : settings.content[key].normalize('NFC').trim()]));
   const manual=form||warehouse(id)&&settings.manual;
   const logos=form ? [] : parsedLogos.filter(logo=>logo.on);
-  const wantsBackground=!form && (settings.style!=='plain'||config.inks.paper||direction||panelPreset||graphic!=='none'||
+  const wantsBackground=!form && (settings.style!=='plain'||config.inks.paper||direction||coffee||panelPreset||graphic!=='none'||
     Object.values(content).some(Boolean)||logos.length||pasted.length||manual);
   const backgroundTarget=targets[0];
   if (wantsBackground && backgroundTarget) {
@@ -604,6 +720,11 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     function gets(key) {
       const explicit=settings.placements?.[key];
       if (explicit) return panelTargets.get(explicit)===z;
+      if(coffee) {
+        if(key==='title'||key==='productType'||key==='netWeight'||key==='roast')return face||z===back;
+        if(key==='origin'&&coffee.id==='coffee-color')return face||z===back;
+        return z===back;
+      }
       return key==='title' ? face || (!!direction&&!specialized&&z===back) : key==='description' ? face : showInfo;
     }
     const data=Object.fromEntries(Object.entries(content).filter(([key])=>gets(key)));
@@ -622,7 +743,19 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
       if (panelGraphic) drawGraphic(clip);
     }
     if (!hasContent&&(!panelPreset||z!==front)) continue;
+    if(coffee&&z===front) {
+      const frontFields=['title','productType','netWeight','roast',...(coffee.id==='coffee-color'?['origin']:[])];
+      const unsupported=Object.keys(data).filter(key=>data[key]&&!frontFields.includes(key));
+      for (const key of unsupported) report(z,fields.find(([field])=>field===key)[1]+'. Перенеси это поле на оборот.');
+      print.push(...coffeeFace(z,coffee,data,panelLogos,style,settings,fonts,report));
+      continue;
+    }
     let rooms = available(z,z.inset,z.holeMargin??2);
+    if(coffee&&z===back) {
+      const pad=Math.max(2,z.w*.09),bottom=z.h*(settings.preset==='coffee-color'?.78:.768);
+      rooms=available(z,pad,z.holeMargin??2).map(room=>({...room,h:Math.min(room.h,bottom-room.y)}))
+        .filter(room=>room.h>14);
+    }
     const plainRooms=rooms;
     const motifOnZone=motif.some(item=>item.zone===z);
     if (motifOnZone&&hasContent&&!showInfo) rooms=rooms.map(room=>({...room,h:Math.min(room.h,z.height*.50-room.y)}))
@@ -680,14 +813,16 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
       const pad=underGraphic ? Math.min(3,room.w*.06,room.h*.06) : 0;
       try {
         const centeredWrap=z===front && ['cup-artwork','label-cone','label-cylinder','bottle-wrap','jar-wrap'].includes(id);
-        const center=!form && (centeredWrap||(!direction&&((!panelPreset&&settings.preset!=='info')||repeat||z===front&&panelPreset)));
+        const center=!form&&!coffee && (centeredWrap||(!direction&&((!panelPreset&&settings.preset!=='info')||repeat||z===front&&panelPreset)));
         const w=room.w-2*pad, h=room.h-2*pad;
         const typography=room.band ? {...style,ink:style.paper} : style;
         const placedItems=blockContent(data,room.relaxed?panelLogos:compactLogos,w,h,typography,center||room.band,manual&&showInfo,settings.barcodeType,
           form&&showInfo,fonts,settings.rotations??{},{ cover:!!direction&&z===front, wrap:settings.preset==='cover-wrap'&&z===front,
-            back:!!direction&&z===back, surface:!!specialized&&!contour&&z===front, preciseTitle:contour&&z===front,
+            back:(coffee||!!direction)&&z===back, surface:!!specialized&&!contour&&z===front,
+            preciseTitle:contour&&z===front, coffeeTitle:coffee&&z===back,
             dominant:z===front&&(!!room.band||system?.id==='gift'&&motifOnZone),
-            scale:(z===front?settings.titleScale:1)*(room.scale??1), studio:!!system, print:config.mode==='print', leading:settings.leading });
+            scale:(z===front?settings.titleScale:coffee&&z===back?.73:1)*(room.scale??1), studio:!!system, print:config.mode==='print',
+            leading:coffee&&z===back?{title:95,body:settings.leading?.body??120}:settings.leading });
         if (room.relaxed) relaxed.add(z);
         if (pad&&!system) print.push(fill(style.paper,mapCommands(polygonRect(room.x,room.y,room.w,room.h),(x,y)=>toWorld(z,x,y))));
         if (pad&&system) for (const item of placedItems) {
@@ -704,6 +839,10 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
   }
   const authored=(!activeGraphics.length&&!relaxed.size&&(graphic==='none'||settings.preset==='cover-type') ? direction?.art??[] : [])
     .map(item=>fill(item.color,item.commands,item.clip,item.evenOdd));
+  if (coffee) {
+    authored.push(...coffeeDecoration(zones,style,coffee.id,backgroundSurface)
+      .map(item=>fill(item.color,item.commands,item.clip,item.evenOdd)));
+  }
   authored.push(...motif.filter(item=>item.commands.length&&!relaxed.has(item.zone))
     .map(item=>fill(item.color,item.commands,designSurface(item.zone,0))));
   const artwork=[...backgrounds,...generated,...authored,...decorations.filter(({zone})=>!relaxed.has(zone)).map(({item})=>item),

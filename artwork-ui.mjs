@@ -10,6 +10,7 @@ import { presetExample } from './artwork-preview.mjs';
 import { studioSystem, systemsForTemplate } from './artwork-studio.mjs';
 import { portableKind, portableLimit } from './portable-project.mjs';
 import { setupArtworkLeading } from './artwork-leading-ui.mjs';
+import { isSimpleProductField, simpleProductTemplates } from './coffee-design.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -103,7 +104,7 @@ function paletteSamples(colors) {
 }
 
 export function setupArtworkEditor({ update, select, getValues, getValidValues, applyDraft, download, notify, onOpenProjectFile,
-  onOpenNamedProjectFile, allowProjectFile=true }) {
+  onOpenNamedProjectFile, allowLocalFiles=true }) {
   const projects = new Map();
   let active, enabled = false, dock = '';
   const dockWindow = $('workbench-dock'), dockBody=$('inspector-body');
@@ -118,7 +119,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   let previews = {}, previewsLoading, targets = [], targetSignature = '', thumbnailContext={}, thumbnailFrame=0;
   const get = () => projects.get(active.id);
   const leadingEditor=setupArtworkLeading($('artwork-leading'),get,update);
-  const colorEditor=setupColorEditor({get,update,notify,download,allowProfileFiles:allowProjectFile,
+  const colorEditor=setupColorEditor({get,update,notify,download,allowProfileFiles:allowLocalFiles,
     palette:()=>styles.find(style=>style.id===get().style)});
   const systemsBox=dom('div',{className:'art-system-field'});
   const systemButtons=dom('div',{className:'art-system-buttons'});
@@ -136,6 +137,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     closePalette(true);
     if (state.style===button.dataset.style) return;
     state.style=button.dataset.style;
+    state.guidePalette=state.style;
     if (!state.color) $('artwork-color').value=styles.find(style=>style.id===state.style).accent;
     renderPalette();
     refreshThumbnails();
@@ -232,6 +234,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     state.studio=system.id;
     state.preset=system.preset;
     state.style=system.palette;
+    state.guidePalette='';
     state.pattern='none';
     selectFontsFor(state,system);
     renderChoices(); colorEditor.render(); update();
@@ -421,7 +424,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   function renderFields() {
     const state = get();
     fieldPanel.replaceChildren(...fields.filter(([key]) => active.id==='partition-grid' ? key==='title'
-      : warehouse(active.id) || !['batch','quantity'].includes(key))
+      : isSimpleProductField(key) ? simpleProductTemplates.includes(active.id) : warehouse(active.id) || !['batch','quantity'].includes(key))
       .map(([key,title,limit]) => {
         const id = 'artwork-field-' + key;
         const toggle = dom('input',{type:'checkbox',checked:state.enabled[key]});
@@ -476,10 +479,16 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
       }
       return row;
     }));
-    $('artwork-logo-file').disabled = state.logos.length >= 3;
+    $('artwork-logo-file').disabled = !allowLocalFiles || state.logos.length >= 3;
   }
 
   const imageField = $('artwork-images'), imageInput = $('artwork-image-file');
+  if (!allowLocalFiles) {
+    $('artwork-logo-file').hidden=true;
+    imageInput.hidden=true;
+    $('artwork-logo-help').textContent='Свои SVG-логотипы можно открыть в локальной версии.';
+    $('artwork-image-help').textContent='Свою графику и готовый макет можно открыть в локальной версии.';
+  }
   function option(value,textContent) { return dom('option',{value,textContent}); }
 
   function placementOptions(value) {
@@ -522,7 +531,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
 
   function renderImages() {
     const state=get();
-    imageInput.disabled=state.graphics.length>=3;
+    imageInput.disabled=!allowLocalFiles || state.graphics.length>=3;
     $('artwork-image-panel').open ||= state.graphics.length>0;
     imageField.replaceChildren(...state.graphics.map((image,index) => {
       const row=dom('fieldset',{className:'art-image'});
@@ -586,6 +595,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   }
 
   imageInput.addEventListener('change',async event => {
+    if (!allowLocalFiles) { event.target.value=''; return; }
     const state=get(), files=[...event.target.files];
     event.target.value='';
     try {
@@ -830,6 +840,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     update();
   });
   $('artwork-logo-file').addEventListener('change',async event => {
+    if (!allowLocalFiles) { event.target.value=''; return; }
     const input=event.target, selected=active.id, state=get(), files=[...input.files];
     input.value='';
     try {
@@ -927,7 +938,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   $('artwork-project-file').addEventListener('change',async event => {
     const input = event.target, file = input.files[0]; input.value='';
     if (!file) return;
-    if (!allowProjectFile) {
+    if (!allowLocalFiles) {
       notify('Файлы проектов можно открывать в локальной версии.');
       return;
     }
@@ -975,15 +986,36 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     applyPreparedProject(prepared,options);
   }
 
+  async function applyWorkflowDesign(document) {
+    const prepared=await prepareProject(document);
+    if (active.id!==prepared.preset.id) return;
+    projects.set(active.id,prepared.state);
+    enabled=true;
+    displayMode();
+    readPanel();
+    update();
+  }
+
   return {
     chooseItem,
     selectDock: switchDock,
+    openProductFields() {
+      if(!active?.make||active.id==='partition-grid')return;
+      enabled=true;
+      readPanel();
+      switchDock('artwork');
+      showArtPage('text');
+      displayMode();
+      $('artwork-field-title')?.focus({preventScroll:true});
+      update();
+    },
     projectSnapshot,
     canEditPrintColors:()=>Boolean(active?.make),
     importBase,
     productDraft,
     prepareProject,
     applyPreparedProject,
+    applyWorkflowDesign,
     openProject,
     demoIssues:()=>enabled ? demoArtworkIssues(active?.id,get()) : [],
     disableDemo() {

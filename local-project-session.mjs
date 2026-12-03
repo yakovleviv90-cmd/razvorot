@@ -51,10 +51,11 @@ export function setupLocalProjectSession(editor, changed, {demoOnly=false}={}) {
     let document;
     try { document=editor.projectSnapshot(); } catch { return; }
     if (!document) return;
+    const product=active.project.products[active.project.selected];
+    if (document.id!==product.document.id) return;
     const serialized=JSON.stringify(document);
     if (serialized===active.last) return;
     active.last=serialized;
-    const product=active.project.products[active.project.selected];
     product.document=document;
     active.project.updatedAt=Date.now();
     active.dirty=true;

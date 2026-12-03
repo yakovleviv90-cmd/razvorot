@@ -1,4 +1,5 @@
 import { ellipse, rect } from './geometry.mjs';
+import { isSimpleProductField, simpleProductTemplates } from './coffee-design.mjs';
 
 export const studioSystems = Object.freeze([
   { id:'contour', template:'gost-9142-a', name:'Контур', role:'Диагонали через сгиб', preset:'cover-contour', palette:'ember', font:'noto-sans', bodyFont:'', weight:1.04 },
@@ -44,6 +45,7 @@ export function fieldInPreset(id,preset,key) {
   if (id==='partition-grid') return key==='title';
   if (preset==='blank') return false;
   if (preset==='warehouse-form') return key==='barcode'||key==='qr';
+  if (isSimpleProductField(key)) return simpleProductTemplates.includes(id);
   return id.startsWith('gost-9142-a')||!['batch','quantity'].includes(key);
 }
 

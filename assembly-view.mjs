@@ -317,6 +317,7 @@ export function setupAssembly() {
       const pivot=div('fold-pivot'), face=div('fold-face');
       pivot.dataset.panel=panel.id;
       if (panel.round||panel.texture?.matrix||(roundType(input.item.id)&&!panel.id.startsWith('лист-'))) pivot.dataset.round='';
+      if (panel.exactTexture) pivot.classList.add('fold-exact-texture');
       if (panel.vertices) { pivot.classList.add('fold-facet'); face.style.boxShadow='none'; }
       const printed=panel.texture ? div('fold-print') : undefined;
       const x=panel.offsetX??0,y=panel.offsetY??0;

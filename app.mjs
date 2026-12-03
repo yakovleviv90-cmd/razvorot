@@ -11,6 +11,7 @@ import { printColorIssues } from './print-color.mjs';
 import { setupLocalProjectUi } from './local-project-ui.mjs';
 import { setupPreviewLayers } from './workspace-layers.mjs';
 import { catalogThumbnail } from './catalog-preview.mjs';
+import { setupProductWorkflow } from './product-workflow-ui.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -35,8 +36,9 @@ const searchCode = str => normalise(str).replace(/[\s.:-]/g, '');
 let active = defaultTemplate, values = defaultValues(active), current;
 let subject, ownDrawingsOnly = false, pendingDeletion;
 let feedbackTimer, importSession, lastPreview, lastPreviewValues;
+let switchingProduct = false;
 let showAnnotations = readStorage(annotationsKey, null);
-let lastCalculated, localProjects;
+let lastCalculated, localProjects, productWorkflow;
 let saved = readStorage(presetsKey, []);
 const cachedDrawings = new WeakMap();
 const workingSizes = new Map();
@@ -216,6 +218,7 @@ function select(item, state) {
   if (item.make) workingSizes.set(item.id, values);
   lastPreview = lastPreviewValues = undefined;
   $('drawing-plane').dataset.template=item.id;
+  $('workflow-professional-fields').hidden=!item.make||item.id==='partition-grid';
   $('parameter-panel').hidden = !item.make;
   $('vessel-measurement').hidden=!['bottle-wrap','jar-wrap'].includes(item.id);
   if (item.id==='bottle-wrap'||item.id==='jar-wrap') {
@@ -239,6 +242,7 @@ function select(item, state) {
   renderVariants();
   renderCatalog();
   render();
+  productWorkflow?.onSelected();
 }
 
 function draw(geometry) {
@@ -437,7 +441,7 @@ function render() {
   $('artwork-zones').replaceChildren();
   const drawing = active.isSupplier ? active : uploadedForCard.get(active.id) ?? drawings.find(item => item.catalogId === active.id);
   const canAttach = active.mode === 'По чертежу';
-  $('card-import').hidden = !canAttach;
+  $('card-import').hidden = !canAttach || !useLocalProjects;
   text('card-import', drawing ? 'Заменить SVG поставщика' : 'Загрузить SVG поставщика');
   text('drawing-code', active.code ?? active.family);
   const title = subject?.name ?? active.name;
@@ -448,7 +452,9 @@ function render() {
   if (active.source) $('drawing-source').href = active.source;
   message('error', '');
   if (!active.make && !drawing) {
-    markEmpty(canAttach ? 'Для этого исполнения нужен чертёж поставщика.' : 'Расчёт для этой позиции ещё не добавлен.');
+    markEmpty(canAttach
+      ? (useLocalProjects ? 'Для этого исполнения нужен чертёж поставщика.' : 'Чертёж поставщика можно открыть в локальной версии.')
+      : 'Расчёт для этой позиции ещё не добавлен.');
   } else {
     try {
       if (active.make) {
@@ -527,16 +533,31 @@ function renderPresets() {
   }
 }
 
+async function switchProduct(item, activate, reportProblem = notify) {
+  if (switchingProduct) return false;
+  switchingProduct = true;
+  try {
+    if (item.id !== active.id) await localProjects?.detach();
+    activate();
+    return true;
+  } catch (error) {
+    reportProblem(showError(error));
+    return false;
+  } finally { switchingProduct = false; }
+}
+
 function openProduct(item, group) {
-  subject = group;
-  if (item !== active) {
-    select(item, workingSizes.get(item.id));
-  } else {
-    renderCatalog(); renderVariants(); render();
-  }
-  artworkEditor.selectDock('');
-  const focus=item.make||$('card-import').hidden ? $('catalog-tab') : $('card-import');
-  focus.focus({preventScroll:true});
+  return switchProduct(item, () => {
+    subject = group;
+    if (item !== active) {
+      select(item, workingSizes.get(item.id));
+    } else {
+      renderCatalog(); renderVariants(); render();
+    }
+    artworkEditor.selectDock('');
+    const focus=item.make||$('card-import').hidden ? $('catalog-tab') : $('card-import');
+    focus.focus({preventScroll:true});
+  });
 }
 
 $('catalog-list').addEventListener('click', event => {
@@ -562,15 +583,18 @@ $('catalog-subject-buttons').addEventListener('click', event => {
   const picked = family?.ids.map(id => activeTemplates.get(id)).find(Boolean);
   if (picked) openProduct(picked, family);
 });
-$('product-variant').addEventListener('change', event => {
+$('product-variant').addEventListener('change', async event => {
   const next = items.find(item => item.id === event.target.value);
   if (!next || next === active) return;
-  const copied = next.make ? (workingSizes.get(next.id) ?? dimensionsForVariant(next)) : undefined;
-  select(next, copied);
-  if (!next.make) {
-    artworkEditor.selectDock('');
-    $('card-import').focus({preventScroll:true});
-  } else if (!copied) message('variant-note', 'Показаны начальные размеры. Проверь способ измерения для этого исполнения.');
+  const opened = await switchProduct(next, () => {
+    const copied = next.make ? (workingSizes.get(next.id) ?? dimensionsForVariant(next)) : undefined;
+    select(next, copied);
+    if (!next.make) {
+      artworkEditor.selectDock('');
+      $(useLocalProjects ? 'card-import' : 'catalog-tab').focus({preventScroll:true});
+    } else if (!copied) message('variant-note', 'Показаны начальные размеры. Проверь способ измерения для этого исполнения.');
+  });
+  if (!opened) event.target.value = active.id;
 });
 $('parameters').addEventListener('submit', event => event.preventDefault());
 $('parameters').addEventListener('input',event=>{
@@ -638,8 +662,12 @@ $('presets-list').addEventListener('click', event => {
     $('cancel-preset-delete').focus();
   } else if (btn?.dataset.saved !== undefined) {
     const preset = saved[+btn.dataset.saved];
-    select(activeTemplates.get(preset.id), { ...preset.values });
-    $('presets-dialog').close();
+    if (!preset) return;
+    const item = activeTemplates.get(preset.id);
+    void switchProduct(item, () => {
+      select(item, { ...preset.values });
+      $('presets-dialog').close();
+    }, error => message('presets-message', error));
   }
 });
 $('export-presets').addEventListener('click', () => download(JSON.stringify({ version: 1, presets: saved }, null, 2), 'application/json', 'razvorot-razmery.json'));
@@ -662,6 +690,7 @@ $('presets-file').addEventListener('change', async event => {
   } catch (error) { message('presets-message', showError(error)); }
 });
 function openImport(card) {
+  if (!useLocalProjects) return;
   importSession = { card };
   $('import-name').value = '';
   message('import-context', card ? (card.code ? card.code + ' · ' : '') + card.name : '');
@@ -673,7 +702,7 @@ $('show-import').addEventListener('click', () => openImport());
 $('card-import').addEventListener('click', () => openImport(active));
 $('supplier-file').addEventListener('change', async event => {
   const file = event.target.files[0]; event.target.value = '';
-  if (!file || !importSession) return;
+  if (!useLocalProjects || !file || !importSession) return;
   const role = $('import-role').value;
   const save = $('import-save').checked;
   const session = importSession;
@@ -758,9 +787,10 @@ function applyDraft(draft) {
 
 const artworkEditor = setupArtworkEditor({ update:render, select, getValues:() => values,
   getValidValues:()=>lastPreviewValues??defaultValues(active), applyDraft, download, notify,
-  allowProjectFile:useLocalProjects,
+  allowLocalFiles:useLocalProjects,
   onOpenProjectFile:()=>localProjects?.detach(),
   onOpenNamedProjectFile:data=>localProjects?.openPortableFile(data) });
+$('workflow-professional-fields').addEventListener('click',()=>artworkEditor.openProductFields());
 function setupDemoNotice(id,place) {
   const box=create('div','project-export-notice');
   box.hidden=true;
@@ -786,14 +816,15 @@ setupDemoNotice('export-demo-notice',$('export-ink-list'));
 $('export-layer-list').tabIndex=-1;
 localProjects=setupLocalProjectUi(artworkEditor,notify,{demoOnly:!useLocalProjects,download});
 if (!useLocalProjects) {
+  $('show-import').hidden=true;
+  $('supplier-file').disabled=true;
   $('open-artwork-project').hidden=true;
   $('artwork-project-file').disabled=true;
   $('import-presets').hidden=true;
   $('presets-file').disabled=true;
 }
 if (!useDeviceStorage) {
-  text('privacy-note', 'Учебные проекты, размеры и открытые чертежи доступны до обновления страницы. Свои таблицы и проекты открывай в локальной версии.');
-  text('import-save-label', 'Добавить в мои чертежи на этой странице');
+  text('privacy-note', 'Учебные проекты и размеры доступны до обновления страницы. Рабочие файлы открывай в локальной версии.');
 }
 const subjectButtons=$('catalog-subject-buttons');
 $('catalog-family-filter').append(...catalogCategories.map(([name],index)=>new Option(name,String(index))));
@@ -813,3 +844,4 @@ const workspace = readStorage(stateKey, null), restored = validPreset(workspace)
 const restoredDrawing = drawings.find(item => item.id === workspace?.id);
 const restoredCard = items.find(item => item.id === workspace?.id && item.mode === 'По чертежу');
 select(restoredDrawing ?? restoredCard ?? (restored ? activeTemplates.get(restored.id) : defaultTemplate), restored?.values);
+productWorkflow=setupProductWorkflow({ editor:artworkEditor, localOnly:useLocalProjects, detach:()=>localProjects.detach() });

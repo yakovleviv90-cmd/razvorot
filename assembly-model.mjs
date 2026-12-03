@@ -264,13 +264,18 @@ function revolution(p, paths) {
     const x = top * Math.cos(step / 2) * Math.sin(a);
     const z = top * Math.cos(step / 2) * Math.cos(a);
     const span = top * step;
+    // Cover raster seams between adjacent CSS facets without moving the physical label seam.
+    const pad = p.diameter ? Math.min(.42,topWidth*.08) : 0;
+    const leftPad = i===0 ? 0 : pad, rightPad = i===facets-1 ? 0 : pad;
+    const textureScale=span/topWidth;
     const sourceAngle = -originalHalfSweep + span * (i + .5) / developedRadius;
     const source = trim
       ? coneFacetTexture(sourceAngle, span / developedRadius / 2, developedRadius, developedSlope, topWidth, slope)
-      : texture(i * span, 0, span, h);
+      : texture(i*span-leftPad*textureScale,0,span+(leftPad+rightPad)*textureScale,h);
     // Волокно грани наклоняется радиально. Порядок CSS-преобразований — X, Y, Z.
     const rotation = trim ? tiltedFacetRotation(a, pitch) : { ry: a / radians };
-    return { id: `грань-${i}`, w: topWidth, h: slope, offsetX: -topWidth / 2, tint: palette[0], round: true,
+    return { id: `грань-${i}`, w: topWidth+leftPad+rightPad, h: slope, offsetX: -topWidth/2-leftPad,
+      tint: palette[0], round: true, exactTexture:pad>0,
       clip: trim ? polygon([[0, 0], [100, 0], [100 - trim, 100], [trim, 100]]) : undefined,
       texture: source, poses: [pose(0, x, -h / 2, z, rotation)] };
   });

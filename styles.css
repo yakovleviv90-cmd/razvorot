@@ -350,7 +350,7 @@ dialog:not(.workspace-inspector) select { margin:0 0 12px; }
 .fold-face, .fold-print { position:absolute; overflow:hidden; }
 .fold-face { background:#e4d7b8; box-shadow:inset 0 0 0 .45px #6f6354; }
 .fold-pivot[data-round] .fold-face { box-shadow:none; }
-.fold-pivot[data-round] .fold-print { transform:translateZ(.04px) scaleX(1.012); }
+.fold-pivot[data-round]:not(.fold-exact-texture) .fold-print { transform:translateZ(.04px) scaleX(1.012); }
 .fold-print { backface-visibility:hidden; transform:translateZ(.04px); }
 .fold-print svg { display:block; width:100%; height:100%; }
 .fold-print::after, .fold-face::before { content:""; position:absolute; inset:0; pointer-events:none; background:#000; opacity:var(--face-shade,0); }

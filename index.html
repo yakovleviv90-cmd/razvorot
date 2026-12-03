@@ -16,13 +16,99 @@
   <link rel="stylesheet" href="./shell.css">
   <link rel="stylesheet" href="./project-ui.css">
   <link rel="stylesheet" href="./assembly-workspace.css">
+  <link rel="stylesheet" href="./product-workflow-ui.css">
   <script type="module" src="./app.mjs"></script>
   <script type="module" src="./shell.mjs"></script>
 </head>
 <body class="editor-page">
   <a class="skip" href="#drawing-plane">К развёртке</a>
+  <section id="product-workflow" class="product-workflow" aria-label="Оформление упаковки" hidden>
+    <div class="workflow-shell">
+      <header class="workflow-header">
+        <button class="workflow-brand" type="button" data-workflow-action="home">Разворот</button>
+        <button class="button button-outline" type="button" data-workflow-action="expert">Профессиональный редактор</button>
+      </header>
+      <section id="workflow-home" aria-labelledby="workflow-home-heading">
+        <div class="workflow-intro">
+          <div>
+            <h1 id="workflow-home-heading" tabindex="-1">Сделать упаковку</h1>
+            <p id="workflow-home-note">Выбери изделие, добавь данные товара и сравни варианты оформления.</p>
+          </div>
+          <div class="workflow-actions">
+            <button type="button" class="button button-outline" id="workflow-fit" data-workflow-action="fit">Примерить готовый макет</button>
+            <button type="button" class="button button-outline" id="workflow-open" data-workflow-action="projects">Открыть проект</button>
+          </div>
+        </div>
+        <section id="workflow-transfer" class="workflow-transfer" aria-labelledby="workflow-transfer-heading" hidden>
+          <h2 id="workflow-transfer-heading" tabindex="-1"></h2>
+          <div class="workflow-actions">
+            <button type="button" class="button" data-workflow-action="transfer">Перенести данные товара</button>
+            <button type="button" class="button button-outline" data-workflow-action="new">Начать с пустой карточки</button>
+            <button type="button" class="text-button" data-workflow-action="cancel-transfer">Отмена</button>
+          </div>
+        </section>
+        <div id="workflow-products" class="workflow-products" aria-label="Изделия"></div>
+        <button type="button" class="text-button workflow-catalog" data-workflow-action="catalog">Весь каталог упаковки</button>
+      </section>
+      <section id="workflow-product" aria-labelledby="workflow-product-heading" hidden>
+        <div class="workflow-product-heading">
+          <button type="button" class="text-button" data-workflow-action="home">Выбрать другое изделие</button>
+          <h1 id="workflow-product-heading" tabindex="-1"></h1>
+        </div>
+        <div class="workflow-columns">
+          <section aria-labelledby="workflow-data-heading">
+            <div class="workflow-side-heading">
+              <h2 id="workflow-data-heading">Данные товара</h2>
+              <button type="button" class="text-button" data-workflow-action="import">Из таблицы</button>
+            </div>
+            <div id="workflow-fields" class="workflow-fields"></div>
+            <details id="workflow-extra">
+              <summary>Логотип и коды</summary>
+              <label id="workflow-logo-label" class="workflow-label">Логотип SVG
+                <input id="workflow-logo" type="file" accept=".svg,image/svg+xml">
+              </label>
+              <p id="workflow-logo-name" class="workflow-hint" hidden></p>
+              <button type="button" class="text-button" id="workflow-logo-clear" data-workflow-action="remove-logo" hidden>Убрать логотип</button>
+              <div id="workflow-extra-fields" class="workflow-fields"></div>
+            </details>
+            <div id="workflow-fit-fields" hidden>
+              <label class="workflow-label">Макет SVG
+                <input id="workflow-svg" type="file" accept=".svg,image/svg+xml">
+              </label>
+              <p id="workflow-svg-name" class="workflow-hint" hidden></p>
+              <p class="workflow-hint">До 200 КБ. Используй плоские заливки и переведи текст в кривые.</p>
+              <label class="workflow-label">Область нанесения
+                <select id="workflow-target"><option value="all">Вся область печати</option></select>
+              </label>
+            </div>
+            <button type="button" class="text-button" data-workflow-action="dimensions">Размеры и чертёж</button>
+          </section>
+          <section aria-labelledby="workflow-preview-heading">
+            <div class="workflow-side-heading">
+              <h2 id="workflow-preview-heading">Оформление</h2>
+              <label id="workflow-palette-label" class="workflow-palette-label">Палитра
+                <select id="workflow-palette"><option value="">Палитры вариантов</option></select>
+              </label>
+            </div>
+            <div id="workflow-variants" class="workflow-variants" role="group" aria-label="Варианты оформления"></div>
+            <p id="workflow-selection-note" class="workflow-hint" hidden></p>
+            <div class="workflow-actions workflow-output">
+              <button type="button" class="button button-outline" data-workflow-action="view-front">Лицо в 3D</button>
+              <button type="button" class="button button-outline" data-workflow-action="view-back">Оборот в 3D</button>
+              <button type="button" class="button button-outline" id="workflow-save" data-workflow-action="save">Скачать проект</button>
+              <button type="button" class="button" data-workflow-action="export">Экспорт 1:1</button>
+            </div>
+          </section>
+        </div>
+      </section>
+      <p id="workflow-feedback" class="workflow-feedback" role="status" hidden></p>
+    </div>
+  </section>
   <header class="workspace-bar">
     <nav class="workspace-nav" aria-label="Изделие">
+      <button type="button" id="workflow-return" class="tab" aria-label="К оформлению товара" title="К оформлению товара" aria-controls="product-workflow">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+      </button>
       <button type="button" id="catalog-tab" class="tab" aria-pressed="false" aria-controls="workbench-dock">Каталог</button>
       <button type="button" id="dimensions-tab" class="tab" aria-pressed="false" aria-controls="workbench-dock">Конструкция</button>
     </nav>
@@ -36,6 +122,7 @@
     <section class="drawing" aria-labelledby="drawing-heading">
       <div class="stage">
         <div class="artwork-plane" id="drawing-plane" tabindex="0" role="region" aria-label="Холст развёртки" aria-describedby="canvas-help"></div>
+        <button type="button" class="button button-outline" id="workflow-professional-fields" aria-controls="workbench-dock" hidden>Данные товара</button>
         <span class="sr-only" id="canvas-help">Перетаскивай холст или используй стрелки. Плюс и минус меняют масштаб. Ноль вписывает развёртку.</span>
         <div class="canvas-toolbar" role="toolbar" aria-label="Инструменты холста">
           <button type="button" id="preview-annotations" aria-pressed="false" aria-controls="drawing-plane" aria-label="Размеры на холсте">
@@ -94,6 +181,11 @@
             <button type="button" class="button button-outline" id="fold-fit" aria-controls="assembly-plane">В кадр</button>
           </div>
           <div class="assembly-bar" id="assembly-bar" hidden>
+            <div class="workflow-fold-sides" id="workflow-fold-sides" aria-label="Сторона изделия" hidden>
+              <button type="button" class="button button-outline" id="workflow-fold-return">К вариантам</button>
+              <button type="button" class="button button-outline" data-workflow-side="front" aria-pressed="false">Лицо</button>
+              <button type="button" class="button button-outline" data-workflow-side="back" aria-pressed="false">Оборот</button>
+            </div>
             <div class="fold-progress">
               <input id="fold-progress" type="range" min="0" max="1" value="0" aria-label="Ход сборки">
               <p class="measure" id="fold-step" role="status"></p>
@@ -316,7 +408,7 @@
             </fieldset>
             <fieldset data-art-section="graphics">
               <legend>Логотипы</legend>
-              <p class="art-note">До трёх SVG с контурами и заливкой. Для печати используется цвет текста выбранного стиля.</p>
+              <p class="art-note" id="artwork-logo-help">До трёх SVG с контурами и заливкой. Для печати используется цвет текста выбранного стиля.</p>
               <label for="artwork-logo-file" class="sr-only">Загрузить SVG-логотипы</label>
               <input type="file" id="artwork-logo-file" accept=".svg,image/svg+xml" multiple>
               <ul id="artwork-logos"></ul>
@@ -339,7 +431,7 @@
             </details>
             <details id="artwork-image-panel" data-art-section="graphics" open>
               <summary>Своя графика и макет</summary>
-              <p class="art-note">Загрузи SVG с контурами и сплошными заливками. Текст переведи в кривые. Сервис обрежет графику по печатной зоне. Проверка текста и кодов внутри файла остаётся за автором.</p>
+              <p class="art-note" id="artwork-image-help">Загрузи SVG с контурами и сплошными заливками. Текст переведи в кривые. Сервис обрежет графику по печатной зоне. Проверка текста и кодов внутри файла остаётся за автором.</p>
               <label for="artwork-image-file" class="sr-only">Загрузить авторскую графику SVG</label>
               <input id="artwork-image-file" type="file" accept=".svg,image/svg+xml" multiple>
               <div id="artwork-images"></div>
