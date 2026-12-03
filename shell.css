@@ -326,10 +326,6 @@
   max-height:calc(100dvh - clamp(71px,11dvh,118px) - 96px);
   translate:-50% 0;
 }
-.editor-page .drawing:has(.assembly-window:not([hidden])) > .workspace-inspector:not(:has(#inspector-body[data-panel=catalog])) {
-  left:var(--gutter);
-  right:auto;
-}
 .dock-head {
   min-height:49px;
   padding:3px 8px 3px 15px;
@@ -338,6 +334,7 @@
 }
 .dock-head :is(h2,h3) { margin:0; font-size:1.03rem; font-weight:700; letter-spacing:-.012em; }
 .dock-head .panel-close { width:39px; height:39px; }
+.editor-page .inspector-body [aria-invalid=true] { border-color:#9f4839; }
 .editor-page .inspector-body {
   padding:13px 15px 15px;
   max-height:none;
@@ -465,22 +462,15 @@
 dialog::backdrop { background:rgb(42 37 26 / 31%); }
 
 @media (min-width:761px) {
-  .drawing:has(.assembly-window:not([hidden])) .stage { --view-right:calc(var(--assembly-size) + var(--gutter) + 19px); }
-  .drawing:has(#inspector-body[data-panel]:not([data-panel=catalog])):has(.workspace-inspector[open]) .stage {
-    --view-right:calc(var(--inspector-size) + var(--gutter) + 19px);
-  }
-  .drawing:has(.assembly-window:not([hidden])):has(.workspace-inspector[open] #inspector-body:not([data-panel=catalog])) .stage {
-    --view-left:calc(var(--inspector-size) + var(--gutter) + 12px);
-    --view-right:calc(var(--assembly-size) + var(--gutter) + 12px);
+  .editor-page .workspace-inspector[open]:not(:has(#inspector-body[data-panel=catalog])) {
+    left:var(--gutter);
+    right:auto;
   }
 }
 @media (min-width:761px) and (max-width:1020px) {
-  .editor-page .drawing:has(.assembly-window:not([hidden])) > .workspace-inspector:not(:has(#inspector-body[data-panel=catalog])) {
-    left:auto;
-    right:var(--gutter);
-  }
-  .drawing:has(.assembly-window:not([hidden])):has(.workspace-inspector[open] #inspector-body:not([data-panel=catalog])) .stage {
-    --view-left:17px;
+  .editor-page .workspace-inspector[open]:not(:has(#inspector-body[data-panel=catalog])),
+  .editor-page .assembly-window {
+    max-width:calc((100vw - var(--gutter)*2 - 12px)/2);
   }
 }
 @media (max-width:760px) {
@@ -495,7 +485,6 @@ dialog::backdrop { background:rgb(42 37 26 / 31%); }
   .canvas-zoom output { min-width:38px; }
   .canvas-toolbar svg,.canvas-zoom svg { width:19px; height:19px; }
   .editor-page .workspace-inspector[open],
-  .editor-page .drawing:has(.assembly-window:not([hidden])) > .workspace-inspector:not(:has(#inspector-body[data-panel=catalog])),
   .editor-page .workspace-inspector:has(#inspector-body[data-panel=catalog]),
   .editor-page .assembly-window {
     inset:auto var(--gutter) calc(var(--gutter) + var(--sheet-gap));
@@ -506,9 +495,16 @@ dialog::backdrop { background:rgb(42 37 26 / 31%); }
   }
   .editor-page .inspector-body { padding:9px 10px 11px; scrollbar-gutter:auto; }
   .dock-head { padding-inline:11px 6px; min-height:44px; }
-  .editor-page .drawing:has(.assembly-window:not([hidden])) .stage,
-  .editor-page .drawing:has(.workspace-inspector[open]) .stage {
-    --view-bottom:calc(68dvh + var(--sheet-gap) + 4px);
+  .editor-page:not([data-workspace-keyboard]) .workspace-inspector[open]:not(:has(#inspector-body[data-panel=catalog])) {
+    --sheet-space:calc(100dvh - var(--gutter) - var(--sheet-gap));
+    max-height:min(calc(var(--sheet-space) - 66px), max(210px, calc(var(--sheet-space) - 52dvh)));
+  }
+  .editor-page[data-workspace-keyboard] .workspace-inspector[open] {
+    bottom:calc(var(--workspace-keyboard-inset) + 8px);
+    max-height:calc(var(--workspace-keyboard-height) - 74px);
+  }
+  .workspace-inspector :is(input[type=number],input[type=text],input[type=search],input[type=url],textarea) {
+    font-size:16px;
   }
   .catalog-tools { grid-template-columns:minmax(0,1fr) minmax(100px,.62fr); gap:5px; }
   .catalog-subject-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }

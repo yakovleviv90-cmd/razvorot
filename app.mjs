@@ -256,10 +256,10 @@ function draw(geometry) {
   const root = svg('svg', { viewBox: [left, top, width, height].map(number).join(' '), role: 'img', 'aria-label': 'Векторный вид развёртки' });
   const showTechnical = geometry.showTech !== false;
   $('drawing-plane').toggleAttribute('data-art-only', !showTechnical);
-  $('drawing-plane').toggleAttribute('data-art-focus', !!zone && !showTechnical);
+  $('drawing-plane').toggleAttribute('data-art-focus',Boolean(zone));
   if (geometry.artwork?.length) {
     const artwork=svg('g',{'data-preview-layer':'artwork'});
-    if (zone && !showTechnical) {
+    if (zone) {
       const defs=svg('defs'), clip=svg('clipPath',{id:'preview-selected-panel'});
       clip.append(svg('rect',{x:cx-(zone.w??zone.width)/2,y:cy-(zone.h??zone.height)/2,
         width:zone.w??zone.width,height:zone.h??zone.height,
@@ -573,9 +573,14 @@ $('product-variant').addEventListener('change', event => {
   } else if (!copied) message('variant-note', 'Показаны начальные размеры. Проверь способ измерения для этого исполнения.');
 });
 $('parameters').addEventListener('submit', event => event.preventDefault());
-$('parameters').addEventListener('input', event => {
-  if (!event.target.name) return;
-  values[event.target.name] = event.target.matches('select') ? Number(event.target.value) : event.target.valueAsNumber;
+$('parameters').addEventListener('input',event=>{
+  const field=event.target;
+  if (!field.name) return;
+  const number=field.type==='number';
+  const value=number ? field.valueAsNumber : Number(field.value);
+  if (number&&(!Number.isFinite(value)||!field.validity.valid)) field.setAttribute('aria-invalid','true');
+  else field.removeAttribute('aria-invalid');
+  values[field.name]=value;
   render();
 });
 $('reset').addEventListener('click', () => { if (active.make) select(active); });
@@ -754,7 +759,8 @@ function applyDraft(draft) {
 const artworkEditor = setupArtworkEditor({ update:render, select, getValues:() => values,
   getValidValues:()=>lastPreviewValues??defaultValues(active), applyDraft, download, notify,
   allowProjectFile:useLocalProjects,
-  onOpenProjectFile:()=>localProjects?.detach() });
+  onOpenProjectFile:()=>localProjects?.detach(),
+  onOpenNamedProjectFile:data=>localProjects?.openPortableFile(data) });
 function setupDemoNotice(id,place) {
   const box=create('div','project-export-notice');
   box.hidden=true;
@@ -778,7 +784,7 @@ function setDemoNotice(id,description) {
 }
 setupDemoNotice('export-demo-notice',$('export-ink-list'));
 $('export-layer-list').tabIndex=-1;
-localProjects=setupLocalProjectUi(artworkEditor,notify,{demoOnly:!useLocalProjects});
+localProjects=setupLocalProjectUi(artworkEditor,notify,{demoOnly:!useLocalProjects,download});
 if (!useLocalProjects) {
   $('open-artwork-project').hidden=true;
   $('artwork-project-file').disabled=true;

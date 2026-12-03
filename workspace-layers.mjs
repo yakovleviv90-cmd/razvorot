@@ -35,16 +35,19 @@ function layerInfo(geometry,key) {
 export function setupPreviewLayers({plane,list,dimensions,setDimensions,getDimensions}) {
   const overrides=new Map();
   let current, signature='', rows=new Map();
+  const technicalCore=new Set(['cut','print','crease','seam','noPrint','glue','annotation']);
+  const technical=key=>key!=='artwork'&&key!=='dimension';
+  const note=document.createElement('p');
+  note.className='art-note';
+  note.textContent='Технические линии и стороны скрыты в «Оформлении».';
+  note.hidden=true;
+  list?.before(note);
 
-  function defaultVisibility(key,geometry) {
-    if (key==='artwork') return true;
+  function visible(key) {
+    if (!current) return false;
     if (key==='dimension') return getDimensions();
-    if (geometry.showTech!==false) return true;
-    return !geometry.focusZone&&['cut','print','crease','seam','glue'].includes(key);
-  }
-
-  function visible(key,geometry=current) {
-    return Boolean(geometry)&&(key==='dimension'?getDimensions():overrides.get(key)??defaultVisibility(key,geometry));
+    if (technical(key)&&current.showTech===false) return false;
+    return overrides.get(key)??(!technical(key)||current.showTech===undefined||technicalCore.has(key));
   }
 
   function apply() {
@@ -52,6 +55,7 @@ export function setupPreviewLayers({plane,list,dimensions,setDimensions,getDimen
     dimensions.disabled=!current;
     dimensions.setAttribute('aria-pressed',String(visible('dimension')));
     scene?.toggleAttribute('data-hide-annotations',!visible('dimension'));
+    note.hidden=current?.showTech!==false;
     for (const layer of scene?.querySelectorAll('[data-preview-layer]')??[]) {
       const shown=visible(layer.dataset.previewLayer);
       if (shown) layer.removeAttribute('display');
@@ -60,6 +64,7 @@ export function setupPreviewLayers({plane,list,dimensions,setDimensions,getDimen
     for (const [key,control] of rows) {
       const shown=visible(key);
       control.setAttribute('aria-pressed',String(shown));
+      control.disabled=technical(key)&&current.showTech===false;
       control.querySelector('.preview-layer-eye path').setAttribute('d',shown?icons.shown:icons.hidden);
     }
   }

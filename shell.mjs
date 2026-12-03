@@ -5,7 +5,7 @@ const toolbar=document.querySelector('.canvas-toolbar');
 const meta=document.querySelector('.workspace-meta');
 const dock=document.getElementById('workbench-dock');
 const assembly=document.getElementById('assembly-window');
-const stackedPanels=matchMedia('(max-width: 1020px)');
+const stackedPanels=matchMedia('(max-width: 760px)');
 
 setupDrawingViewport(plane);
 
@@ -44,6 +44,51 @@ function updateInert() {
 new MutationObserver(updateInert).observe(dock,{attributes:true,attributeFilter:['open']});
 stackedPanels.addEventListener('change',updateInert);
 updateInert();
+
+document.getElementById('fold-toggle').addEventListener('click',event=>{
+  if (!dock.open) return;
+  if (assembly.hidden||stackedPanels.matches) dock.dispatchEvent(new Event('workspaceyield'));
+  if (stackedPanels.matches&&!assembly.hidden) {
+    event.stopImmediatePropagation();
+    document.getElementById('close-assembly').focus({preventScroll:true});
+  }
+},{capture:true});
+
+const viewport=window.visualViewport;
+const inspectorBody=document.getElementById('inspector-body');
+let keyboardFrame=0;
+
+function readKeyboard() {
+  keyboardFrame=0;
+  const field=document.activeElement;
+  const editing=stackedPanels.matches&&viewport&&viewport.scale<=1.05&&dock.open&&
+    inspectorBody.contains(field)&&field.matches('textarea,input:not([type=button],[type=file],[type=checkbox],[type=radio],[type=range],[type=color])');
+  const inset=editing ? Math.max(0,document.documentElement.clientHeight-viewport.height-viewport.offsetTop) : 0;
+  const keyboard=inset>70;
+  document.body.toggleAttribute('data-workspace-keyboard',keyboard);
+  if (!keyboard) {
+    document.body.style.removeProperty('--workspace-keyboard-inset');
+    document.body.style.removeProperty('--workspace-keyboard-height');
+    return;
+  }
+  document.body.style.setProperty('--workspace-keyboard-inset',inset+'px');
+  document.body.style.setProperty('--workspace-keyboard-height',viewport.height+'px');
+  const fieldRect=field.getBoundingClientRect(), panelRect=inspectorBody.getBoundingClientRect();
+  if (fieldRect.bottom>panelRect.bottom-8) inspectorBody.scrollTop+=fieldRect.bottom-panelRect.bottom+8;
+  else if (fieldRect.top<panelRect.top+8) inspectorBody.scrollTop+=fieldRect.top-panelRect.top-8;
+}
+
+function scheduleKeyboardRead() {
+  if (!keyboardFrame) keyboardFrame=requestAnimationFrame(readKeyboard);
+}
+
+if (viewport) {
+  viewport.addEventListener('resize',scheduleKeyboardRead);
+  viewport.addEventListener('scroll',scheduleKeyboardRead);
+  document.addEventListener('focusin',scheduleKeyboardRead);
+  document.addEventListener('focusout',scheduleKeyboardRead);
+  stackedPanels.addEventListener('change',scheduleKeyboardRead);
+}
 
 document.addEventListener('pointerdown',event=>{
   if (meta.open&&!meta.contains(event.target)) meta.open=false;

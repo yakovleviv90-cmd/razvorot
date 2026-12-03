@@ -210,9 +210,12 @@
                 <legend>Композиция</legend>
                 <div id="artwork-presets" class="art-choices"></div>
               </fieldset>
-              <label class="art-style">Палитра
-                <select id="artwork-style"></select>
-              </label>
+              <details id="artwork-style" class="art-palette-options">
+                <summary><span>Палитра <strong id="art-palette-name"></strong></span><span id="art-palette-current"></span></summary>
+                <div id="art-palette-swatches" class="art-palette-swatches" role="group" aria-label="Готовые палитры"></div>
+                <p class="art-note" id="art-palette-overrides" hidden>Собственные цвета и параметры печати сохранятся при смене палитры.</p>
+              </details>
+              <button type="button" class="text-button" id="edit-palette-roles">Собственные цвета</button>
               <label class="art-style" id="artwork-title-scale-field" hidden>Размер названия
                 <select id="artwork-title-scale"><option value=".8">Компактный</option><option value="1">Обычный</option><option value="1.25">Крупный</option></select>
               </label>
@@ -239,6 +242,7 @@
                 </div>
               </div>
             </div>
+            <div id="artwork-leading" class="art-leading" data-art-section="professional"></div>
             <label class="art-style" id="artwork-focus-field" data-art-section="layout" hidden>Область предпросмотра
               <select id="artwork-focus"><option value="">Вся развёртка</option></select>
             </label>
@@ -344,7 +348,7 @@
           </div>
           <div class="art-project">
             <button type="button" class="button button-outline" id="open-artwork-project">Открыть проект</button>
-            <button type="button" class="button" id="save-artwork-project">Скачать проект</button>
+            <button type="button" class="button" id="save-artwork-project">Скачать этот макет</button>
             <input type="file" id="artwork-project-file" accept=".json,application/json" hidden>
           </div>
         </section>

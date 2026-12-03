@@ -1,4 +1,6 @@
 import { composeArtwork, defaultArtwork, styles } from './artwork.mjs';
+import { defaultLeading } from './artwork-leading.mjs';
+import { resolvePalette } from './print-color.mjs';
 import { studioExample } from './artwork-studio.mjs';
 import { bounds,rect } from './geometry.mjs';
 import { calculate, defaultValues } from './templates.mjs';
@@ -13,12 +15,17 @@ export function presetExample(template,id,style,context={}) {
     example={values:context.values??values,geometry:context.geometry??calculate(template,values),layouts:new Map()};
     examples.set(cacheKey,example);
   }
-  const key=[id,style,context.studio??''].join(':');
+  const key=JSON.stringify([id,style,context.studio,context.paletteOverride]);
   if (example.layouts.has(key)) return example.layouts.get(key);
   const design=defaultArtwork();
   design.preset=id;
   design.style=style;
   design.studio=context.studio??'';
+  design.leading={...defaultLeading};
+  if (context.paletteOverride) {
+    design.printColor.inks=context.paletteOverride.inks;
+    design.color=context.paletteOverride.color;
+  }
   const model=studioExample(template.id);
   Object.assign(design.content,model.content);
   const form=id==='blank'||id==='warehouse-form';
@@ -27,7 +34,7 @@ export function presetExample(template,id,style,context={}) {
   const panels=view.targets.filter(target=>target.id.startsWith('panel:'));
   const [main]=panels;
   if (form&&main) {
-    const ink=styles.find(palette=>palette.id===style).ink;
+    const ink=resolvePalette(design.printColor,styles.find(palette=>palette.id===style),design.color).ink.hex;
     const marks=bounds(view.artwork.filter(path=>path.color===ink||path.color==='#000000'));
     const margin=6;
     if (Number.isFinite(marks.width)&&Number.isFinite(marks.height)) {

@@ -9,6 +9,7 @@ import { cleanPrintColor, colorForExport, defaultPrintColor, outputInk, resolveP
 import { QrCode, QrSegment } from './artwork-qr.mjs';
 import { styles } from './artwork-palettes.mjs';
 import { panelDirection, panelPresets } from './artwork-panel-directions.mjs';
+import { defaultLeading, leadingBlock, validateLeading } from './artwork-leading.mjs';
 import { assignProductFields, demoLogo, fieldInPreset, studioExample, studioPattern, studioSystem, systemsForTemplate, warehouseContour, warehouseRibbon } from './artwork-studio.mjs';
 
 export const artworkVersion = 1;
@@ -51,7 +52,7 @@ function composedPresets(id) {
 export function defaultArtwork() {
   return {
     preset: 'info', style: 'plain', font: defaultFontId, bodyFont:'', showTech: true, barcodeType: 'ean13', manual: false,
-    studio:'', demoFields:{},
+    studio:'', demoFields:{}, leading:{},
     content: Object.fromEntries(fields.map(([key]) => [key, ''])),
     enabled: Object.fromEntries(fields.map(([key]) => [key, true])),
     rotations: Object.fromEntries([...fields.map(([key]) => key),'blank'].map(key => [key,0])),
@@ -72,7 +73,8 @@ export function demoArtwork(id) {
   state.studio=example.system;
   state.preset=example.preset;
   state.style=example.style;
-  state.showTech=false;
+  state.showTech=true;
+  state.leading={...defaultLeading};
   applyArtworkFields(state,example.content,{demo:true});
   if (example.mark) state.logos.push({name:'Учебный знак',xml:demoLogo,turn:0,on:true,demo:true});
   return state;
@@ -118,6 +120,7 @@ export function validateArtwork(value, id) {
   clean.showTech = value.showTech !== false;
   clean.printColor=cleanPrintColor(value.printColor);
   clean.titleScale = bounded(value.titleScale, 1, .7, 1.4);
+  clean.leading = validateLeading(value.leading);
   clean.graphicTarget = graphicTargetId(value.graphicTarget, '');
   clean.manual = value.manual === true;
   clean.rotations.blank = quarterTurn(value.rotations?.blank);
@@ -183,11 +186,13 @@ function textWidth(text, size, weight, fonts = defaultFont) {
   }, 0);
 }
 
-function outlineText(text, x, baseline, size, weight, fonts = defaultFont) {
+function outlineText(text, x, baseline, size, weight, fonts = defaultFont, glyphs) {
   const font = fonts[weight], commands = [];
   for (const symbol of text) {
     const [advance, glyph] = font[symbol];
-    commands.push(...mapCommands(glyph, (u, v) => [x + u * size, baseline + v * size]));
+    const outline=mapCommands(glyph,(u,v)=>[x+u*size,baseline+v*size]);
+    commands.push(...outline);
+    if(glyphs&&outline.length)glyphs.push(bounds([{commands:outline}]));
     x += advance * size;
   }
   return commands;
@@ -370,9 +375,22 @@ function blockContent(content, logos, width, height, style, center, manual, barc
     if (!text) return;
     const turn = quarterTurn(turns[key]);
     const maxWidth = turn%180 ? height : width;
+    const role=key==='title'?'title':'body';
+    const percent=heading.leading?.[role];
+    const lines=linesFor(text,maxWidth,size,weight,fonts);
+    if (percent!==undefined) {
+      const needsGlyphBounds=role==='title'&&heading.preciseTitle&&lines.length>1;
+      const rows=lines.map(line=>{
+        const glyphs=needsGlyphBounds?[]:undefined;
+        return {advance:textWidth(line,size,weight,fonts),ink:outlineText(line,0,0,size,weight,fonts,glyphs),glyphs};
+      });
+      const block=leadingBlock(rows,size,percent,maxWidth,role);
+      items.push(rotateBlock({w:block.width,h:block.height,draw:()=>block.ink.length?[fill(style.ink,block.ink)]:[]},turn));
+      return;
+    }
     let blockWidth = 0, blockHeight = 0;
     const block = [];
-    for (const line of linesFor(text,maxWidth,size,weight,fonts)) {
+    for (const line of lines) {
       const advance = textWidth(line,size,weight,fonts);
       let ink = outlineText(line,0,size*.9,size,weight,fonts);
       let w=advance, h=size*1.23;
@@ -649,13 +667,14 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
       }
       rooms=[{x:left,y:top+inner,w:room.w*.85,h:bandHeight*(wrap ? .73 : 1)-2*inner,band:true}];
     }
-    if (system&&data.title&&id!=='abc-doy-window'&&(warehouseBand||motifOnZone||panelLayout||direction)&&plainRooms[0]) {
+    if (!contour&&system&&data.title&&id!=='abc-doy-window'&&(warehouseBand||motifOnZone||panelLayout||direction)&&plainRooms[0]) {
       rooms=[...rooms,{...plainRooms[0],relaxed:true}];
     }
     let error = new Error('В печатной зоне мало места. Измени размеры или положение окна.');
     let placed=false;
+    const scales=contour?[1,.92,.84,.76,.68]:[1,.86,.73];
     for (const room of rooms.flatMap(room=>system&&data.title&&!form
-      ? [1,.86,.73].map(scale=>({...room,scale})) : [room])) {
+      ? scales.map(scale=>({...room,scale})) : [room])) {
       const underGraphic=panelGraphic||coverage&&!activeGraphics.length&&coverage.zones.includes(z)
         ||system&&artUnderlay.has(z)||motifOnZone&&showInfo&&!room.relaxed;
       const pad=underGraphic ? Math.min(3,room.w*.06,room.h*.06) : 0;
@@ -666,9 +685,9 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
         const typography=room.band ? {...style,ink:style.paper} : style;
         const placedItems=blockContent(data,room.relaxed?panelLogos:compactLogos,w,h,typography,center||room.band,manual&&showInfo,settings.barcodeType,
           form&&showInfo,fonts,settings.rotations??{},{ cover:!!direction&&z===front, wrap:settings.preset==='cover-wrap'&&z===front,
-            back:!!direction&&z===back, surface:!!specialized&&!contour&&z===front,
+            back:!!direction&&z===back, surface:!!specialized&&!contour&&z===front, preciseTitle:contour&&z===front,
             dominant:z===front&&(!!room.band||system?.id==='gift'&&motifOnZone),
-            scale:(z===front?settings.titleScale:1)*(room.scale??1), studio:!!system, print:config.mode==='print' });
+            scale:(z===front?settings.titleScale:1)*(room.scale??1), studio:!!system, print:config.mode==='print', leading:settings.leading });
         if (room.relaxed) relaxed.add(z);
         if (pad&&!system) print.push(fill(style.paper,mapCommands(polygonRect(room.x,room.y,room.w,room.h),(x,y)=>toWorld(z,x,y))));
         if (pad&&system) for (const item of placedItems) {

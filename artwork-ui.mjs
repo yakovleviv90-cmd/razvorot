@@ -5,9 +5,11 @@ import { artworkFont, cyrillicFonts, defaultFont, defaultFontId, fontCategories,
 import { importGraphic, importLogo } from './supplier-svg.mjs';
 import { pathData } from './export.mjs';
 import { setupColorEditor } from './print-color-ui.mjs';
-import { colorForExport, projectLimit } from './print-color.mjs';
+import { colorForExport, projectLimit, resolvePalette } from './print-color.mjs';
 import { presetExample } from './artwork-preview.mjs';
 import { studioSystem, systemsForTemplate } from './artwork-studio.mjs';
+import { portableKind, portableLimit } from './portable-project.mjs';
+import { setupArtworkLeading } from './artwork-leading-ui.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -92,29 +94,20 @@ function layoutThumbnail(template,id,style,context={},prefix='preset-'+id) {
   return svg;
 }
 
-function makePaletteOptions() {
-  const details=dom('details',{className:'art-palette-options'});
-  const title=dom('summary',{textContent:'Образцы палитр'});
-  const grid=dom('div',{className:'art-palette-swatches'});
-  for (const style of styles) {
-    const button=dom('button',{type:'button',className:'art-palette-swatch'});
-    button.dataset.style=style.id;
-    const art=vector('svg',{viewBox:'0 0 70 12',preserveAspectRatio:'none','aria-hidden':'true'});
-    for (const [index,role] of ['paper','accent','ink'].entries()) {
-      const x=[0,32,51][index];
-      art.append(vector('rect',{x,y:0,width:[32,19,19][index],height:12,fill:style[role]}));
-    }
-    button.append(art,dom('span',{textContent:style.name}));
-    grid.append(button);
+function paletteSamples(colors) {
+  const bar=vector('svg',{viewBox:'0 0 72 16',preserveAspectRatio:'none','aria-hidden':'true'});
+  for (const [index,role] of ['paper','accent','ink'].entries()) {
+    bar.append(vector('rect',{x:index*24,y:0,width:24,height:16,fill:colors[role].hex}));
   }
-  details.append(title,grid);
-  return details;
+  return bar;
 }
 
-export function setupArtworkEditor({ update, select, getValues, getValidValues, applyDraft, download, notify, onOpenProjectFile, allowProjectFile=true }) {
+export function setupArtworkEditor({ update, select, getValues, getValidValues, applyDraft, download, notify, onOpenProjectFile,
+  onOpenNamedProjectFile, allowProjectFile=true }) {
   const projects = new Map();
   let active, enabled = false, dock = '';
-  const dockWindow = $('workbench-dock');
+  const dockWindow = $('workbench-dock'), dockBody=$('inspector-body');
+  const dockScroll=new Map(), dockFocus=new Map();
   const dockTools = new Map([['catalog','catalog-tab'],['dimensions','dimensions-tab'],['artwork','artwork-mode'],['layers','layers-tab']]);
   const dockTitles = { catalog:'Каталог', dimensions:'Конструкция', artwork:'Оформление', layers:'Слои' };
   const panel = $('artwork-settings'), fieldPanel = $('artwork-fields');
@@ -124,6 +117,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   const sameFont={id:'',name:'Как у названия'};
   let previews = {}, previewsLoading, targets = [], targetSignature = '', thumbnailContext={}, thumbnailFrame=0;
   const get = () => projects.get(active.id);
+  const leadingEditor=setupArtworkLeading($('artwork-leading'),get,update);
   const colorEditor=setupColorEditor({get,update,notify,download,allowProfileFiles:allowProjectFile,
     palette:()=>styles.find(style=>style.id===get().style)});
   const systemsBox=dom('div',{className:'art-system-field'});
@@ -132,20 +126,68 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   systemButtons.setAttribute('aria-label','Дизайн-система');
   systemsBox.append(dom('span',{className:'art-system-label',textContent:'Дизайн-система'}),systemButtons);
   $('artwork-presets').before(systemsBox);
-  const paletteOptions=makePaletteOptions(), paletteInput=$('artwork-style');
-  paletteInput.closest('label').after(paletteOptions);
+  const paletteOptions=$('artwork-style'), paletteTrigger=paletteOptions.querySelector('summary');
+  const paletteGrid=$('art-palette-swatches');
+  let paletteSummaryKey='';
   paletteOptions.addEventListener('click',event=>{
     const button=event.target.closest('button[data-style]');
     if (!button) return;
-    paletteInput.value=button.dataset.style;
-    paletteInput.dispatchEvent(new Event('change'));
-    paletteOptions.open=false;
-    paletteOptions.querySelector('summary').focus({preventScroll:true});
+    const state=get();
+    closePalette(true);
+    if (state.style===button.dataset.style) return;
+    state.style=button.dataset.style;
+    if (!state.color) $('artwork-color').value=styles.find(style=>style.id===state.style).accent;
+    renderPalette();
+    refreshThumbnails();
+    colorEditor.render();
+    update();
+  });
+  paletteOptions.addEventListener('toggle',()=>{if(paletteOptions.open) renderPalette();});
+  paletteOptions.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!paletteOptions.open)return;
+    event.preventDefault();
+    closePalette(true);
+  });
+  $('edit-palette-roles').addEventListener('click',()=>{
+    closePalette();
+    showArtPage('professional');
+    $('artwork-colors').open=true;
+    $('color-design-role').focus();
   });
 
-  function updatePaletteSelection(style) {
-    for (const button of paletteOptions.querySelectorAll('button[data-style]')) {
-      button.setAttribute('aria-pressed',String(button.dataset.style===style));
+  function closePalette(focus=false) {
+    paletteOptions.open=false;
+    if (focus) paletteTrigger.focus({preventScroll:true});
+  }
+
+  function renderPalette() {
+    if (!active?.make) return;
+    const state=get(), activePalette=styles.find(item=>item.id===state.style);
+    const colors=resolvePalette(state.printColor,activePalette,state.color);
+    const hasOverrides=Object.keys(state.printColor.inks).length||state.color;
+    const key=[state.style,colors.paper.hex,colors.accent.hex,colors.ink.hex,Boolean(hasOverrides)].join(':');
+    if (key!==paletteSummaryKey) {
+      paletteSummaryKey=key;
+      $('art-palette-name').textContent=activePalette.name;
+      $('art-palette-current').replaceChildren(paletteSamples(colors));
+      paletteTrigger.setAttribute('aria-label',`Палитра. ${activePalette.name}. Фон ${colors.paper.hex}, графика ${colors.accent.hex}, текст ${colors.ink.hex}`);
+      $('art-palette-overrides').hidden=!hasOverrides;
+    }
+    if (!paletteOptions.open) return;
+    const selected=document.activeElement?.dataset.style;
+    const context={...thumbnailContext,studio:state.studio,
+      paletteOverride:{inks:state.printColor.inks,color:state.color}};
+    paletteGrid.replaceChildren(...styles.map(style=>{
+      const button=dom('button',{type:'button',className:'art-choice art-palette-swatch'});
+      button.dataset.style=style.id;
+      button.setAttribute('aria-pressed',String(state.style===style.id));
+      const preset=state.preset==='plain'?presetsFor(active.id).find(item=>item.id!=='plain')?.id:state.preset;
+      if (preset) button.append(layoutThumbnail(active,preset,style.id,context,'palette-'+style.id));
+      button.append(paletteSamples(resolvePalette(state.printColor,style,state.color)),dom('span',{textContent:style.name}));
+      return button;
+    }));
+    if (selected) {
+      [...paletteGrid.children].find(button=>button.dataset.style===selected)?.focus({preventScroll:true});
     }
   }
 
@@ -191,8 +233,6 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     state.preset=system.preset;
     state.style=system.palette;
     state.pattern='none';
-    state.color='';
-    state.printColor.inks={};
     selectFontsFor(state,system);
     renderChoices(); colorEditor.render(); update();
     systemButtons.querySelector('[data-design-system='+system.id+']')?.focus({preventScroll:true});
@@ -230,11 +270,10 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
       return button;
     }));
     renderSystems();
-    $('artwork-style').replaceChildren(...styles.map(style => dom('option',{ value:style.id,textContent:style.name })));
-    $('artwork-style').value = state.style;
-    updatePaletteSelection(state.style);
+    renderPalette();
     $('artwork-title-scale').value = String(state.titleScale).replace(/^0\./,'.');
     renderSelectedFont();
+    leadingEditor.render();
     $('artwork-tech').checked = state.showTech;
     $('artwork-manual').checked = state.manual;
     $('artwork-warehouse').hidden = !warehouse(active.id);
@@ -652,6 +691,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   }
 
   function showArtPage(page) {
+    if (page!=='layout') closePalette();
     $('artwork-design-controls').dataset.currentArtPage = page;
     for (const control of document.querySelectorAll('.artwork-subtools button')) {
       control.setAttribute('aria-pressed', String(control.dataset.artPage === page));
@@ -662,13 +702,21 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     if (control) showArtPage(control.dataset.artPage);
   });
 
-  function switchDock(target,{focusSearch=false}={}) {
+  dockBody.addEventListener('focusin',event=>{
+    if (dock) dockFocus.set(dock,event.target);
+  });
+
+  function switchDock(target,{fromKeyboard=false}={}) {
     if (dock===target) return;
+    if (dock) dockScroll.set(dock,dockBody.scrollTop);
     dock=target;
     displayMode();
-    $('inspector-body').scrollTop=0;
     if (dock==='artwork') refreshThumbnails();
-    if (dock==='catalog'&&focusSearch) $('catalog-search').focus({preventScroll:true});
+    dockBody.scrollTop=dockScroll.get(dock)??0;
+    const previous=dockFocus.get(dock);
+    if (!fromKeyboard) return;
+    if (previous?.getClientRects().length) previous.focus({preventScroll:true});
+    else if (dock==='catalog') $('catalog-search').focus({preventScroll:true});
   }
   function dismissDock() {
     const trigger = $(dockTools.get(dock));
@@ -680,6 +728,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     else switchDock(target,options);
   }
   $('close-workbench-dock').addEventListener('click', dismissDock);
+  dockWindow.addEventListener('workspaceyield',()=>switchDock(''));
   document.addEventListener('keydown',event=>{
     if (event.key!=='Escape'||event.defaultPrevented||!dockWindow.open||
         document.querySelector('dialog:modal')||picker.matches(':popover-open')) return;
@@ -688,18 +737,21 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     event.preventDefault();
     dismissDock();
   });
-  $('catalog-tab').addEventListener('click',event=>toggleDock('catalog',{focusSearch:event.detail===0}));
-  $('dimensions-tab').addEventListener('click',() => toggleDock('dimensions'));
-  $('layers-tab').addEventListener('click',() => toggleDock('layers'));
+  for (const [name,id] of dockTools) {
+    if (name==='artwork') continue;
+    $(id).addEventListener('click',event=>toggleDock(name,{fromKeyboard:event.detail===0}));
+  }
   $('drawing-mode').addEventListener('click',() => {
     enabled = false;
     if (dock === 'artwork') switchDock('');
     displayMode(); update();
   });
-  $('artwork-mode').addEventListener('click',() => {
-    if (!enabled) readPanel();
-    enabled = true;
-    toggleDock('artwork'); update();
+  $('artwork-mode').addEventListener('click',event=>{
+    const changed=!enabled;
+    if (changed) readPanel();
+    enabled=true;
+    toggleDock('artwork',{fromKeyboard:event.detail===0});
+    if (changed) update();
   });
   $('artwork-presets').addEventListener('click',event => {
     const button = event.target.closest('button[data-preset]');
@@ -710,13 +762,6 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
       control.setAttribute('aria-pressed',String(control === button));
     }
     update();
-  });
-  $('artwork-style').addEventListener('change',event => {
-    get().style = event.target.value;
-    if (!get().color) $('artwork-color').value = styles.find(style => style.id === get().style).accent;
-    updatePaletteSelection(get().style);
-    refreshThumbnails();
-    colorEditor.render(); update();
   });
   $('artwork-title-scale').addEventListener('change',event=>{ get().titleScale=Number(event.target.value); update(); });
   $('artwork-graphic-target').addEventListener('change',event=>{ get().graphicTarget=event.target.value; update(); });
@@ -887,14 +932,16 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
       return;
     }
     try {
-      if (file.size>projectLimit) throw new Error('Подойдёт файл проекта до 6 МБ.');
+      if (file.size>portableLimit) throw new Error('Подойдёт файл проекта до 47 МБ.');
       let data;
       try { data=JSON.parse(await file.text()); } catch { throw new Error('Нужен файл проекта «Разворота».'); }
+      if (data?.kind===portableKind) { await onOpenNamedProjectFile(data); return; }
+      if (file.size>projectLimit) throw new Error('Файл отдельного макета превышает 6 МБ.');
       await openProject(data,{externalFile:true});
     } catch (error) { notify(error.message); }
   });
 
-  async function openProject(data,{announce=true,openDock=true,externalFile=false}={}) {
+  async function prepareProject(data,{portable=false}={}) {
     const old = data?.kind === undefined && data?.version === 1 && Array.isArray(data.presets);
     if (!old && (data?.kind !== 'razvorot-artwork' || data.version !== artworkVersion || data.templateVersion !== artworkVersion)) {
       throw new Error('Нужен поддерживаемый файл проекта «Разворота».');
@@ -902,17 +949,30 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     const preset = validPreset(old ? data.presets[0] : data);
     if (!preset) throw new Error('В файле нет подходящей конструкции и размеров.');
     const state = old ? defaultArtwork() : validateArtwork(data.design,preset.id);
+    if (portable && (!data.design || typeof data.design!=='object' ||
+        (data.design.printColor?.profile && !state.printColor.profile))) {
+      throw new Error('Настройки оформления или профиль печати повреждены.');
+    }
     state.logos = state.logos.map(logo => ({ ...logo,geometry:importLogo(logo.xml) }));
     state.graphics=state.graphics.map(image=>({...image,geometry:importGraphic(image.xml)}));
     state.fontOutlines=await artworkFont(state.font);
     if (state.bodyFont) state.bodyOutlines=await artworkFont(state.bodyFont);
-    if (externalFile) await onOpenProjectFile?.();
+    return {preset,state,old,draftValues:old?undefined:data.draftValues};
+  }
+
+  function applyPreparedProject({preset,state,old,draftValues},{announce=true,openDock=true}={}) {
     projects.set(preset.id,state);
     enabled = true;
     dock = openDock ? 'artwork' : '';
     select(activeTemplates.get(preset.id),preset.values);
-    if (!old&&data.draftValues) applyDraft(data.draftValues);
+    if (draftValues) applyDraft(draftValues);
     if (announce) notify(old ? 'Открыт первый набор размеров. В старом файле нет оформления и логотипов.' : 'Проект открыт.');
+  }
+
+  async function openProject(data,{externalFile=false,...options}={}) {
+    const prepared=await prepareProject(data);
+    if (externalFile) await onOpenProjectFile?.();
+    applyPreparedProject(prepared,options);
   }
 
   return {
@@ -922,6 +982,8 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     canEditPrintColors:()=>Boolean(active?.make),
     importBase,
     productDraft,
+    prepareProject,
+    applyPreparedProject,
     openProject,
     demoIssues:()=>enabled ? demoArtworkIssues(active?.id,get()) : [],
     disableDemo() {
@@ -956,6 +1018,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
         if (dock==='artwork') thumbnailFrame=requestAnimationFrame(refreshThumbnails);
       }
       const state=get(), headline=state.fontOutlines??defaultFont;
+      if (dock==='artwork' && !paletteOptions.open) renderPalette();
       const font=state.bodyOutlines ? {400:state.bodyOutlines[400],700:headline[700]} : headline;
       const composition=composeArtwork(active.id,values,geometry,state,
         state.logos.map(logo => ({ ...logo.geometry,name:logo.name,on:logo.on,turn:logo.turn,target:logo.target })),font,state.graphics);

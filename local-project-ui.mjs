@@ -1,9 +1,11 @@
 import {readProductTable} from './product-table.mjs';
 import {createProductTableView} from './product-table-view.mjs';
 import {setupLocalProjectSession} from './local-project-session.mjs';
+import {readPortableProject} from './portable-project.mjs';
 
 const $=id=>document.getElementById(id);
 const message=(target,value)=>{target.textContent=value;target.hidden=!value;};
+const clearPasswords=box=>{for(const input of box.querySelectorAll('input[type=password]')) input.value='';};
 const button=(text,action)=>{
   const control=Object.assign(document.createElement('button'),{type:'button',textContent:text,className:'button button-outline'});
   control.onclick=action;
@@ -28,7 +30,7 @@ function modal(id,title,markup) {
   const close=()=>{if(box.getAttribute('aria-busy')!=='true')box.close();};
   box.querySelector('header button').onclick=close;
   box.addEventListener('cancel',event=>{if(box.getAttribute('aria-busy')==='true')event.preventDefault();});
-  box.addEventListener('close',()=>{for(const input of box.querySelectorAll('input[type=password]')) input.value='';});
+  box.addEventListener('close',()=>{if(!box.open)clearPasswords(box);});
   document.body.append(box);
   return box;
 }
@@ -53,7 +55,7 @@ async function unlock(section,vault) {
   section.hidden=true;
 }
 
-export function setupLocalProjectUi(editor, notify, {demoOnly=false}={}) {
+export function setupLocalProjectUi(editor, notify, {demoOnly=false,download}={}) {
   const start=$('load-product-data'), projects=$('show-local-projects');
   if (!start||!projects) return null;
   const bar=document.createElement('section');
@@ -177,12 +179,28 @@ export function setupLocalProjectUi(editor, notify, {demoOnly=false}={}) {
   const library=modal('local-projects-dialog','Мои проекты',`
     <form class="project-form">
       ${passwordFields}
+      <p id="portable-project-summary" hidden></p>
       <p id="local-projects-message" class="project-error" role="status" hidden></p>
       <div class="project-actions"><button type="submit" class="button" id="unlock-local-projects">Открыть проекты</button></div>
       <ul class="local-project-list" id="local-project-list"></ul>
     </form>`);
   const libraryGrant=library.querySelector('.project-password'), list=$('local-project-list');
   const submit=$('unlock-local-projects'), libraryError=$('local-projects-message');
+  const portableSummary=$('portable-project-summary');
+  let pendingProject;
+  const clearPortable=()=>{
+    pendingProject=undefined;
+    message(portableSummary,'');
+    submit.textContent='Открыть проекты';
+  };
+  library.addEventListener('close',()=>{if(!library.open)clearPortable();});
+  const createFromTable=button('Создать из таблицы',()=>{
+    library.close();
+    start.click();
+  });
+  createFromTable.id='project-table-create-from-library';
+  createFromTable.className='button';
+  submit.before(createFromTable);
   if (!demoOnly) {
     const open=button('Открыть проект JSON',()=>{library.close();$('artwork-project-file').click();});
     open.id='open-legacy-json';
@@ -203,12 +221,28 @@ export function setupLocalProjectUi(editor, notify, {demoOnly=false}={}) {
         textContent:project.count+' · '+new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'}).format(project.updatedAt),
       });
       row.append(control,summary);
+      if (!demoOnly) {
+        const copy=button('Скачать проект',async()=>{
+          copy.disabled=true;
+          try {
+            const contents=await coordinator.portableFile(project.id);
+            const filename=project.name.replace(/[^\p{L}\p{N} _.-]/gu,'_').trim().slice(0,100)||'Проект';
+            download(contents,'application/json',filename+'.razvorot.json');
+            message(libraryError,'Файл скачан. В нём все позиции и вложения. Рабочие данные в JSON открыты.');
+          } catch (cause) { message(libraryError,cause.message); }
+          finally { copy.disabled=false; }
+        });
+        copy.setAttribute('aria-label','Скачать проект «'+project.name+'»');
+        row.append(copy);
+      }
       return row;
     }));
     message(libraryError,unreadable?'Часть записей не удалось открыть.':records.length?'':demoOnly?'В этой вкладке пока нет учебных проектов.':'На этом устройстве пока нет проектов.');
   }
 
   projects.addEventListener('click',async()=>{
+    clearPasswords(library);
+    clearPortable();
     list.replaceChildren();
     libraryGrant.hidden=true;
     submit.hidden=true;
@@ -224,9 +258,34 @@ export function setupLocalProjectUi(editor, notify, {demoOnly=false}={}) {
     event.preventDefault();
     if(submit.disabled)return;
     submit.disabled=true;
-    try{await unlock(libraryGrant,vault);await showProjects();}
-    catch(cause){message(libraryError,cause.message);}
-    finally{submit.disabled=false;}
+    library.setAttribute('aria-busy','true');
+    try {
+      await unlock(libraryGrant,vault);
+      if (pendingProject) {
+        message(libraryError,'Проверяю позиции и вложения…');
+        await coordinator.importPortable(pendingProject);
+        library.close();
+        notify('Проект открыт и сохранён как отдельная копия на этом устройстве.');
+      } else await showProjects();
+    } catch (cause) { message(libraryError,cause.message); }
+    finally { submit.disabled=false; library.removeAttribute('aria-busy'); }
   });
-  return coordinator;
+  return {...coordinator,async openPortableFile(data){
+    const project=readPortableProject(data);
+    notify('');
+    clearPasswords(library);
+    pendingProject=data;
+    list.replaceChildren();
+    message(libraryError,'');
+    message(portableSummary,`«${project.name}» · позиций: ${project.products.length}. Откроется отдельная копия проекта.`);
+    submit.textContent='Открыть и сохранить проект';
+    submit.hidden=true;
+    libraryGrant.hidden=true;
+    library.showModal();
+    try {
+      await unlockFields(libraryGrant,vault);
+      submit.hidden=false;
+      (vault.unlocked?submit:libraryGrant.querySelector('input')).focus();
+    } catch (cause) { message(libraryError,cause.message); }
+  }};
 }

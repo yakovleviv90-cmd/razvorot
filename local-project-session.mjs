@@ -1,4 +1,5 @@
 import {createLocalProjectVault} from './local-project-vault.mjs';
+import {readPortableProject,writePortableProject} from './portable-project.mjs';
 
 function createExampleProjects() {
   const projects=new Map();
@@ -126,6 +127,33 @@ export function setupLocalProjectSession(editor, changed, {demoOnly=false}={}) {
       const product=project.products?.[project.selected];
       if (!product || project.version!==1) throw new Error('Версия проекта на устройстве не поддерживается.');
       await openDocument(product.document,()=>enter(project,revision));
+    },
+    async portableFile(id) {
+      capture();
+      await flush();
+      const {project}=await vault.load(id);
+      return writePortableProject(project);
+    },
+    async importPortable(data) {
+      const {name,selected,products}=readPortableProject(data);
+      let prepared;
+      for (const [index,row] of products.entries()) {
+        try {
+          const document=await editor.prepareProject(row.document,{portable:true});
+          if (index===selected) prepared=document;
+        } catch (error) {
+          throw new Error(`Позиция ${index+1} в проекте. ${error.message}`);
+        }
+      }
+      await flush();
+      const project={version:1,id:crypto.randomUUID(),name,createdAt:Date.now(),updatedAt:Date.now(),selected,
+        products:products.map(row=>({...row,id:crypto.randomUUID()}))};
+      const revision=await vault.save(project);
+      restoring=true;
+      try {
+        editor.applyPreparedProject(prepared,{announce:false,openDock:false});
+        enter(project,revision);
+      } finally { restoring=false; }
     },
     async selectProduct(index) {
       await flush();
