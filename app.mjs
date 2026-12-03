@@ -9,6 +9,8 @@ import { withMeasurements } from './export-dimensions.mjs';
 import { paintArtwork, setupArtworkEditor } from './artwork-ui.mjs';
 import { printColorIssues } from './print-color.mjs';
 import { setupLocalProjectUi } from './local-project-ui.mjs';
+import { setupPreviewLayers } from './workspace-layers.mjs';
+import { catalogThumbnail } from './catalog-preview.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -20,13 +22,19 @@ const drawingsKey = 'razvorot.supplier-drawings.v1';
 const useDeviceStorage = !location.hostname.endsWith('.github.io');
 const useLocalProjects = ['127.0.0.1','localhost','[::1]'].includes(location.hostname) && window.top===window && !window.opener;
 const ownFamily = 'Мои чертежи';
+const catalogCategories = [
+  ['Картон и гофрокартон',['corrugated','rigid-box','folding-carton','cardboard-sleeve','tray','partition']],
+  ['Пакеты и плёнка',['standing-pouch','quad-pouch','center-seam-pouch','stabilo-pouch','paper-bag','sachet','film','flowpack']],
+  ['Бутылки, банки и стаканы',['cup','tube-lid','bottle','jar','tube']],
+  ['Этикетки, бирки и конверты',['label','tag','envelope']],
+];
 const fmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const normalise = str => str.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[–—‑]/g, '-').trim();
 const searchCode = str => normalise(str).replace(/[\s.:-]/g, '');
 
 let active = defaultTemplate, values = defaultValues(active), current;
 let subject, ownDrawingsOnly = false, pendingDeletion;
-let scale = 1, feedbackTimer, importSession, lastPreview, lastPreviewValues;
+let feedbackTimer, importSession, lastPreview, lastPreviewValues;
 let showAnnotations = readStorage(annotationsKey, null);
 let lastCalculated, localProjects;
 let saved = readStorage(presetsKey, []);
@@ -63,9 +71,12 @@ function message(id, value) {
 }
 
 function notify(value) {
-  message('feedback', value);
+  const exportOpen=$('export-dialog').open;
+  const target=exportOpen ? 'export-feedback' : 'feedback';
+  message(exportOpen ? 'feedback' : 'export-feedback','');
+  message(target,value);
   clearTimeout(feedbackTimer);
-  feedbackTimer = setTimeout(() => message('feedback', ''), 3300);
+  feedbackTimer=setTimeout(()=>message(target,''),3300);
 }
 
 function showError(error) {
@@ -88,21 +99,27 @@ function svg(tag, attributes = {}) {
 function renderCatalog() {
   const query = normalise($('catalog-search').value);
   const searching = Boolean(query) || ownDrawingsOnly;
+  const category=catalogCategories[Number($('catalog-family-filter').value)];
+  const families=$('catalog-family-filter').value==='' ? undefined : category?.[1];
   $('catalog-subject-buttons').hidden = searching;
   $('my-drawings').hidden = !drawings.length;
   $('my-drawings').setAttribute('aria-pressed', String(ownDrawingsOnly));
   for (const choice of $('catalog-subject-buttons').querySelectorAll('button')) {
     choice.setAttribute('aria-pressed', String(choice.dataset.subject === subject?.id));
+    choice.hidden=Boolean(families&&!families.includes(choice.dataset.subject));
   }
   const list = $('catalog-list');
   list.hidden = !searching;
   list.replaceChildren();
   if (!searching) return;
   const compact = searchCode(query);
-  const hits = [...(ownDrawingsOnly ? [] : items), ...drawings].filter(item => !query ||
-    normalise([item.id, item.name, item.code, item.supplier, item.aliases,
-      ...catalogFamilies.filter(group => group.ids.includes(item.id)).map(group => group.name)].filter(Boolean).join(' ')).includes(query) ||
-    (compact && item.code && searchCode(item.code).includes(compact)));
+  const hits = [...(ownDrawingsOnly ? [] : items), ...drawings].filter(item=>{
+    const groups=catalogFamilies.filter(group=>group.ids.includes(item.id));
+    if (families&&!ownDrawingsOnly&&!groups.some(group=>families.includes(group.id))) return false;
+    const names=[item.id,item.name,item.code,item.supplier,item.aliases,...groups.map(group=>group.name)].filter(Boolean);
+    return !query||normalise(names.join(' ')).includes(query)||
+      Boolean(compact&&item.code&&searchCode(item.code).includes(compact));
+  });
   if (!hits.length) list.append(create('li', 'no-results', 'По этому запросу ничего нет.'));
   for (const entry of hits) {
     const row = create('li');
@@ -110,8 +127,12 @@ function renderCatalog() {
     btn.type = 'button';
     btn.dataset.template = entry.id;
     btn.setAttribute('aria-current', String(entry.id === active.id));
-    btn.append(create('span', '', entry.name));
-    if (!entry.make) btn.append(create('span', 'measure', entry.mode));
+    const thumbnail=catalogThumbnail(entry);
+    if(thumbnail) btn.append(thumbnail);
+    const label=create('span','catalog-card-copy');
+    label.append(create('strong','',entry.name));
+    if (entry.code||!entry.make) label.append(create('small','',entry.code??entry.mode));
+    btn.append(label);
     row.append(btn);
     list.append(row);
   }
@@ -147,6 +168,7 @@ function renderVariants() {
 }
 
 const mainDimensionKeys = new Set(['l','b','w','h','d','depth','top','bottom','diameter','bodyHeight','labelBottom','board','lid','repeat','count','rows','columns']);
+const countDimensionKeys = new Set(['count','rows','columns','gridRows','gridColumns']);
 
 function dimensionsForVariant(next) {
   const former = new Map(active.params.map(field => [field.key,field]));
@@ -177,16 +199,12 @@ function templateField(field) {
     control.max = field.max;
     control.step = field.step === 1 ? 1 : 'any';
     control.inputMode = field.step === 1 ? 'numeric' : 'decimal';
-    if (field.unit) label.append(document.createTextNode(' ' + field.unit));
+    const unit=field.unit??(countDimensionKeys.has(field.key)?'шт.':'мм');
+    label.append(document.createTextNode(' '),create('small','dimension-unit',unit));
   }
   control.value = values[field.key];
   row.append(label, control);
-  if (field.hint) {
-    const hint = create('small', '', field.hint);
-    hint.id = control.id + '-hint';
-    control.setAttribute('aria-describedby', hint.id);
-    row.append(hint);
-  }
+  if (field.hint) control.setAttribute('aria-describedby',control.id+'-hint');
   return row;
 }
 
@@ -197,7 +215,7 @@ function select(item, state) {
   values = item.make ? (state ?? defaultValues(item)) : {};
   if (item.make) workingSizes.set(item.id, values);
   lastPreview = lastPreviewValues = undefined;
-  scale = 1;
+  $('drawing-plane').dataset.template=item.id;
   $('parameter-panel').hidden = !item.make;
   $('vessel-measurement').hidden=!['bottle-wrap','jar-wrap'].includes(item.id);
   if (item.id==='bottle-wrap'||item.id==='jar-wrap') {
@@ -211,6 +229,13 @@ function select(item, state) {
   $('basic-parameters').replaceChildren(...basics.map(templateField));
   $('expert-parameters').replaceChildren(...advanced.map(templateField));
   $('advanced-parameters').hidden = !advanced.length;
+  const hints=$('dimension-hints');
+  hints.replaceChildren(...parameters.filter(field=>field.hint).map(field=>{
+    const row=create('li','',field.hint);
+    row.id='param-'+field.key+'-hint';
+    return row;
+  }));
+  hints.closest('details').hidden=!hints.children.length;
   renderVariants();
   renderCatalog();
   render();
@@ -223,51 +248,40 @@ function draw(geometry) {
   const a = geometry.area, base = Math.max(a.width, a.height), zone = geometry.focusZone;
   const focusW = zone?.w ?? (zone ? Math.abs(Math.cos(zone.angle)) * zone.width + Math.abs(Math.sin(zone.angle)) * zone.height : a.width);
   const focusH = zone?.h ?? (zone ? Math.abs(Math.sin(zone.angle)) * zone.width + Math.abs(Math.cos(zone.angle)) * zone.height : a.height);
-  const margin = Math.max(Math.max(focusW, focusH) * .10, 8);
-  const width = (focusW + 2 * margin) / scale, height = (focusH + 2 * margin) / scale;
+  const margin = Math.max(Math.max(focusW, focusH) * .06, 8);
+  const width = focusW + 2 * margin, height = focusH + 2 * margin;
   const cx = zone ? (zone.cx ?? zone.x + zone.w / 2) : (a.left + a.right) / 2;
   const cy = zone ? (zone.cy ?? zone.y + zone.h / 2) : (a.top + a.bottom) / 2;
   const left = cx - width / 2, top = cy - height / 2;
   const root = svg('svg', { viewBox: [left, top, width, height].map(number).join(' '), role: 'img', 'aria-label': 'Векторный вид развёртки' });
   const showTechnical = geometry.showTech !== false;
-  const annotationToggle = $('preview-annotations');
-  annotationToggle.disabled = !showTechnical && !geometry.warningZones?.length;
-  const showLabels=showAnnotations??$('workspace').dataset.mode!=='artwork';
-  annotationToggle.setAttribute('aria-pressed', String(!annotationToggle.disabled && showLabels));
-  root.toggleAttribute('data-hide-annotations', !showLabels);
   $('drawing-plane').toggleAttribute('data-art-only', !showTechnical);
   $('drawing-plane').toggleAttribute('data-art-focus', !!zone && !showTechnical);
   if (geometry.artwork?.length) {
+    const artwork=svg('g',{'data-preview-layer':'artwork'});
     if (zone && !showTechnical) {
       const defs=svg('defs'), clip=svg('clipPath',{id:'preview-selected-panel'});
       clip.append(svg('rect',{x:cx-(zone.w??zone.width)/2,y:cy-(zone.h??zone.height)/2,
         width:zone.w??zone.width,height:zone.h??zone.height,
         ...(zone.angle===undefined?{}:{transform:'rotate('+(zone.angle*180/Math.PI)+' '+cx+' '+cy+')'})}));
       defs.append(clip); root.append(defs);
-      const artwork=svg('g',{'clip-path':'url(#preview-selected-panel)'});
-      paintArtwork(artwork,geometry.artwork);
-      root.append(artwork);
-    } else paintArtwork(root,geometry.artwork);
+      artwork.setAttribute('clip-path','url(#preview-selected-panel)');
+    }
+    paintArtwork(artwork,geometry.artwork);
+    root.append(artwork);
   }
   for (const issue of [...(geometry.issueZones??[]),...(geometry.warningZones??[]).map(zone=>({...zone,warning:true}))]) {
     if (!issue.commands.length) continue;
     const mark=svg('path',{d:pathData(issue.commands),class:issue.warning?'preview-warning':'preview-issue','vector-effect':'non-scaling-stroke'});
-    if (issue.warning) mark.setAttribute('data-preview-annotation','');
+    if (issue.warning) mark.setAttribute('data-preview-layer','noPrint');
     const title=svg('title');
     title.textContent=issue.warning?'Зона без печати: '+issue.name:'Исправь оформление: '+issue.name;
     mark.append(title); root.append(mark);
   }
-  if (!showTechnical) {
-    $('drawing-plane').replaceChildren(root);
-    $('legend').replaceChildren();
-    text('drawing-size', fmt.format(subject.width) + ' × ' + fmt.format(subject.height) + ' мм');
-    return;
-  }
   const marked = new Set(geometry.paths.map(p => p.role));
   for (const [role, style] of Object.entries(roles)) {
     if (!marked.has(role)) continue;
-    const group = svg('g', { fill: 'none', stroke: geometry.printColor?.technical?.[role]?.paint?.hex ?? style.color });
-    if (role === 'annotation' || role === 'dimension') group.setAttribute('data-preview-annotation', '');
+    const group = svg('g', { fill:'none', stroke:geometry.printColor?.technical?.[role]?.paint?.hex??style.color, 'data-preview-layer':role });
     for (const item of geometry.paths.filter(p => p.role === role)) {
       const attrib = { d: pathData(item.commands), 'stroke-width': role === 'cut' || role === 'print' ? 1.45 : 1,
         'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
@@ -277,7 +291,7 @@ function draw(geometry) {
     root.append(group);
   }
   const font = base * .024 + 1, offset = margin * .44;
-  const guides = svg('g', { 'data-preview-annotation': '', fill: '#625e51', stroke: '#625e51', 'font-size': font, 'font-family': 'monospace' });
+  const guides = svg('g', { 'data-preview-layer':'dimension', fill:'#625e51', stroke:'#625e51', 'font-size':font, 'font-family':'monospace' });
   function addLine(x1, y1, x2, y2) {
     guides.append(svg('line', { x1, y1, x2, y2, 'stroke-width': .65, 'vector-effect': 'non-scaling-stroke' }));
   }
@@ -298,7 +312,7 @@ function draw(geometry) {
   mark(verticalX, verticalY, subject.height, 'rotate(-90 ' + verticalX + ' ' + verticalY + ')');
   root.append(guides);
   if (geometry.zones?.length) {
-    const labels = svg('g', { 'data-preview-annotation': '', fill: '#3a3a3a', 'font-size': font, 'font-family': 'sans-serif' });
+    const labels = svg('g', { 'data-preview-layer':'annotation', fill:'#3a3a3a', 'font-size':font, 'font-family':'sans-serif' });
     for (const zone of geometry.zones) {
       if (zone.width <= 0 || zone.height <= 0) continue;
       const x = zone.cx ?? zone.x + zone.w / 2, y = zone.cy ?? zone.y + font * 1.15;
@@ -309,6 +323,7 @@ function draw(geometry) {
     root.append(labels);
   }
   $('drawing-plane').replaceChildren(root);
+  previewLayers.render(geometry);
 
   const legend = [...marked].map(role => {
     const item = roles[role], group = create('span');
@@ -322,9 +337,8 @@ function draw(geometry) {
 }
 
 function markEmpty(reason) {
-  $('preview-annotations').disabled = true;
-  $('preview-annotations').setAttribute('aria-pressed', 'false');
   $('drawing-plane').replaceChildren(create('p', 'empty-drawing', reason));
+  previewLayers.render();
   $('legend').replaceChildren();
   text('drawing-size', '');
 }
@@ -332,8 +346,8 @@ function markEmpty(reason) {
 function exportParts() {
   const isDesign=$('include-artwork').checked;
   const hasStructure=$('include-structure').checked;
-  const chosen=hasStructure ? ($('include-guides').checked?defaultLayers:productionLayers).filter(role=>role!=='dimension') : [];
-  if ($('include-dimensions').checked) chosen.push('dimension');
+  const chosen=hasStructure ? ($('export-include-guides').checked?defaultLayers:productionLayers).filter(role=>role!=='dimension') : [];
+  if ($('export-include-dimensions').checked) chosen.push('dimension');
   return {isDesign,hasStructure,chosen};
 }
 
@@ -351,58 +365,61 @@ function exportDemoIssues(plan) {
   return plan.isDesign && current ? current.demoIssues??artworkEditor.demoIssues?.()??[] : [];
 }
 
-function renderExportContents() {
-  const plan=exportParts(),geometry=exportGeometry(plan),layerIds=new Set(geometry.paths.map(path=>path.role));
-  const layers=plan.chosen.filter(role=>layerIds.has(role));
-  const demoNotice=$('export-demo-notice');
+function exportReview(plan,format) {
+  if (!current) return {geometry:null,layers:[],message:'Исправь размеры перед экспортом.'};
+  const geometry=exportGeometry(plan), actual=new Set(geometry.paths.map(path=>path.role));
+  const layers=plan.chosen.filter(role=>actual.has(role));
   const demoIssues=exportDemoIssues(plan);
-  if (demoNotice) setDemoNotice(demoNotice.id,demoIssues.length
-    ? demoIssues.join(' ')+' Для выгрузки чистого чертежа сними «Оформление».'
-    : '');
+  let message='';
+  if (!layers.length&&!geometry.artwork?.length) message='Выбери хотя бы один слой для экспорта.';
+  else if (demoIssues.length) message='Замени или отключи учебные данные. Для чистого чертежа сними «Оформление».';
+  else if (plan.isDesign&&current.issues?.length) message=current.issues.join(' ');
+  else if (format==='pdf') message=exportPrintIssues(plan).join(' ');
+  return {geometry,layers,demoIssues,message};
+}
+
+function renderExportContents(review,format) {
+  const {geometry,layers,demoIssues}=review;
+  const demoNotice=$('export-demo-notice');
+  if (demoNotice) setDemoNotice(demoNotice.id,demoIssues?.join(' ')||'');
   const labels=layers.map(role=>geometry.printColor?.technical?.[role]?.label||roles[role].title);
-  if (geometry.artwork?.length) labels.unshift('Оформление');
-  else if (plan.isDesign&&labels.length) labels.unshift('Пустой слой для дизайна');
+  if (geometry?.artwork?.length) labels.unshift('Оформление');
+  else if (geometry?.designLayer&&labels.length) labels.unshift('Пустой слой для дизайна');
   $('export-layer-list').replaceChildren(...labels.map(label=>create('li','',label)));
   if (!labels.length) {
-    text('export-page-size','Выбери слой для экспорта.');
+    text('export-page-size','');
     text('export-ink-list','');
     return;
   }
-  const page=exportPage(geometry,plan.chosen);
+  const plan=exportParts(),page=exportPage(geometry,plan.chosen);
   text('export-page-size',fmt.format(page.width)+' × '+fmt.format(page.height)+' мм · 1:1');
   const printColor=geometry.printColor;
-  if (!printColor) {
-    text('export-ink-list','SVG и PDF используют экранные цвета RGB.');
+  if (format==='svg'||!printColor) {
+    text('export-ink-list',format==='svg'?'SVG сохраняет цвета в RGB.':'PDF использует цвета RGB.');
     return;
   }
   const paints=[...(geometry.artwork??[]).map(item=>item.paint),...layers.map(role=>printColor.technical?.[role]?.paint)];
   const spots=[...new Set(paints.filter(paint=>paint?.kind==='spot'&&paint.name.trim()).map(paint=>paint.name))];
-  const profile=printColor.profile?.name;
-  const details=['SVG показывает экранные цвета.'];
-  if (paints.some(paint=>paint?.kind==='cmyk')) details.push('В PDF есть процессные краски CMYK.');
-  if (spots.length) details.push('Плашки в PDF — '+spots.join(', ')+'.');
-  if (profile) details.push('Профиль PDF — '+profile+'.');
-  details.push(...exportPrintIssues(plan));
+  const details=[paints.some(paint=>paint?.kind==='cmyk') ? 'Есть процессные краски CMYK.' : 'Основные краски заданы в RGB.'];
+  if (spots.length) details.push('Плашки — '+spots.join(', ')+'.');
+  if (printColor.profile?.name) details.push('Профиль — '+printColor.profile.name+'.');
   text('export-ink-list',details.join(' '));
 }
 
 function enableDownloads() {
-  const plan=exportParts();
-  const demos=exportDemoIssues(plan);
+  const plan=exportParts(), format=$('export-format').value;
   $('demo-status').hidden=!(current?.demoIssues?.length);
-  const enabled=current && !demos.length && (!plan.isDesign||!current.issues?.length) &&
-    ((plan.isDesign && current.artwork?.length)||plan.chosen.includes('dimension')||
-      current.paths.some(path=>plan.chosen.includes(path.role)));
-  $('include-guides').disabled=!plan.hasStructure;
-  for (const id of ['include-guides','include-dimensions']) {
-    const control=$('export-'+id);
-    control.checked=$(id).checked;
-    control.disabled=$(id).disabled;
-  }
-  $('export-contents').disabled=!current;
-  $('download-svg').disabled=!enabled;
-  $('download-pdf').disabled=!enabled||!!exportPrintIssues(plan).length;
-  if (current&&$('export-dialog').open) renderExportContents();
+  $('export-include-guides').disabled=!plan.hasStructure;
+  $('export-contents').disabled=!current&&!lastPreview;
+  if (!$('export-dialog').open) return;
+  const review=exportReview(plan,format);
+  const control=$('download-file');
+  control.disabled=Boolean(review.message);
+  control.textContent='Скачать '+format.toUpperCase();
+  text('export-readiness',review.message||'Готово к экспорту.');
+  $('export-readiness').dataset.ready=String(!review.message);
+  syncExportColors(format==='pdf'&&Boolean(review.geometry)&&artworkEditor.canEditPrintColors());
+  renderExportContents(review,format);
 }
 
 function calculateActive() {
@@ -470,15 +487,17 @@ function download(data, type, filename) {
 }
 
 function downloadGeometry(format) {
-  const plan=exportParts();
-  if (!current || exportDemoIssues(plan).length || (plan.isDesign&&current.issues?.length) || (format==='pdf'&&exportPrintIssues(plan).length)) return;
-  const {chosen}=plan,geometry=exportGeometry(plan);
+  const plan=exportParts(), review=exportReview(plan,format);
+  if (review.message) return;
+  const {chosen}=plan,{geometry}=review;
   const name = active.isSupplier ? active.name.replace(/[\\/:*?"<>|]/g, '-') : active.id;
   const types = { svg: 'image/svg+xml', pdf: 'application/pdf' };
   try {
     download(format === 'svg' ? makeSvg(geometry, chosen) : makePdf(geometry, chosen), types[format], 'razvorot-' + name + '.' + format);
-    notify(format.toUpperCase() + ' скачан в масштабе 1:1.');
-  } catch (error) { notify(showError(error)); }
+    const feedback=format.toUpperCase()+' скачан в масштабе 1:1.';
+    text('export-readiness',feedback);
+    notify(feedback);
+  } catch (error) { text('export-readiness',showError(error)); }
 }
 
 function presetDimensions(model, entry) {
@@ -510,17 +529,14 @@ function renderPresets() {
 
 function openProduct(item, group) {
   subject = group;
-  $('catalog-search').value = '';
-  ownDrawingsOnly = false;
   if (item !== active) {
-    if ($('fold-toggle').getAttribute('aria-pressed') === 'true') $('fold-toggle').click();
     select(item, workingSizes.get(item.id));
   } else {
     renderCatalog(); renderVariants(); render();
   }
-  artworkEditor.selectDock(item.make ? 'dimensions' : '');
-  const focus = item.make ? $('variant-field').hidden ? $('basic-parameters').querySelector('input, select') : $('product-variant') : $('card-import');
-  (focus?.hidden ? $('catalog-tab') : focus)?.focus({preventScroll:true});
+  artworkEditor.selectDock('');
+  const focus=item.make||$('card-import').hidden ? $('catalog-tab') : $('card-import');
+  focus.focus({preventScroll:true});
 }
 
 $('catalog-list').addEventListener('click', event => {
@@ -529,7 +545,11 @@ $('catalog-list').addEventListener('click', event => {
   const picked = [...items, ...drawings].find(item => item.id === button.dataset.template);
   if (picked) openProduct(picked);
 });
-$('catalog-search').addEventListener('input', renderCatalog);
+$('catalog-search').addEventListener('input',renderCatalog);
+$('catalog-family-filter').addEventListener('change',()=>{
+  ownDrawingsOnly=false;
+  renderCatalog();
+});
 $('my-drawings').addEventListener('click', () => {
   ownDrawingsOnly = !ownDrawingsOnly;
   $('catalog-search').value = '';
@@ -680,38 +700,45 @@ $('supplier-file').addEventListener('change', async event => {
     }
   }
 });
-$('preview-annotations').addEventListener('click', () => {
-  if (!lastPreview?.paths.length) return;
-  showAnnotations = $('preview-annotations').getAttribute('aria-pressed')!=='true';
-  persist(annotationsKey, showAnnotations);
-  $('preview-annotations').setAttribute('aria-pressed', String(showAnnotations));
-  $('drawing-plane').querySelector('svg')?.toggleAttribute('data-hide-annotations', !showAnnotations);
+const previewLayers=setupPreviewLayers({
+  plane:$('drawing-plane'),list:$('preview-layer-list'),dimensions:$('preview-annotations'),
+  setDimensions(show) {showAnnotations=show;persist(annotationsKey,show);},
+  getDimensions:()=>showAnnotations??$('workspace').dataset.mode!=='artwork',
 });
-for (const id of ['include-guides','include-dimensions','include-artwork','include-structure']) {
+for (const id of ['export-include-guides','export-include-dimensions','include-artwork','include-structure']) {
   $(id).addEventListener('change',enableDownloads);
 }
-for (const id of ['include-guides','include-dimensions']) {
-  $('export-'+id).addEventListener('change',event=>{
-    $(id).checked=event.currentTarget.checked;
-    enableDownloads();
-  });
+const exportColors=$('artwork-colors'), exportColorSlot=$('export-color-settings');
+const exportColorsHome=document.createComment('Цветовые настройки проекта');
+let exportColorsWasOpen;
+exportColors.before(exportColorsHome);
+if (!useLocalProjects) exportColorSlot.append(create('p','art-note','Свой профиль можно открыть в локальной версии.'));
+function syncExportColors(show) {
+  const relocated=exportColors.parentElement===exportColorSlot;
+  if (show&&!relocated) {
+    exportColorsWasOpen=exportColors.open;
+    exportColors.open=false;
+    exportColorSlot.prepend(exportColors);
+  } else if (!show&&relocated) {
+    exportColorsHome.after(exportColors);
+    exportColors.open=exportColorsWasOpen;
+  }
+  exportColorSlot.hidden=!show;
 }
 $('export-contents').addEventListener('click',()=>{
-  if (!current) return;
-  renderExportContents();
+  if (!current&&!lastPreview) return;
   $('export-dialog').showModal();
+  enableDownloads();
 });
-$('download-svg').addEventListener('click', () => downloadGeometry('svg'));
-$('download-pdf').addEventListener('click', () => downloadGeometry('pdf'));
-for (const [id, operation] of [['zoom-in', () => Math.min(4, scale * 1.25)], ['zoom-out', () => Math.max(.45, scale / 1.25)], ['zoom-fit', () => 1]]) {
-  $(id).addEventListener('click', () => {
-    scale = operation();
-    if (id === 'zoom-fit' && artworkEditor.resetFocus()) return;
-    if (lastPreview) draw(lastPreview);
-  });
-}
+$('export-dialog').addEventListener('close',()=>{
+  message('export-feedback','');
+  syncExportColors(false);
+});
+$('export-format').addEventListener('change',enableDownloads);
+$('download-file').addEventListener('click',()=>downloadGeometry($('export-format').value));
+$('drawing-plane').addEventListener('workspacefit',()=>artworkEditor.resetFocus());
 
-const foldViewer = setupAssembly({onFlat:()=>{ if (lastPreview) draw(lastPreview); }});
+const foldViewer=setupAssembly();
 function applyDraft(draft) {
   if (typeof draft!=='object' || Array.isArray(draft)) return;
   for (const field of active.params) {
@@ -763,13 +790,16 @@ if (!useDeviceStorage) {
   text('import-save-label', 'Добавить в мои чертежи на этой странице');
 }
 const subjectButtons=$('catalog-subject-buttons');
+$('catalog-family-filter').append(...catalogCategories.map(([name],index)=>new Option(name,String(index))));
 for (const item of catalogFamilies) {
-  const button=create('button','catalog-subject',item.name);
+  const button=create('button','catalog-subject');
   button.type='button';
   button.dataset.subject=item.id;
-  const outline=svg('svg',{viewBox:'0 0 24 24','aria-hidden':'true'});
-  outline.append(svg('path',{d:item.icon}));
-  button.prepend(outline);
+  const model=item.ids.map(id=>activeTemplates.get(id)).find(Boolean);
+  const title=create('span','catalog-card-copy',item.name);
+  const thumbnail=catalogThumbnail(model,item.icon);
+  if(thumbnail)button.append(thumbnail);
+  button.append(title);
   subjectButtons.append(button);
 }
 saved = Array.isArray(saved) ? saved.map(validPreset).filter(Boolean).slice(0, 100) : [];

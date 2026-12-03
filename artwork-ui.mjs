@@ -5,9 +5,9 @@ import { artworkFont, cyrillicFonts, defaultFont, defaultFontId, fontCategories,
 import { importGraphic, importLogo } from './supplier-svg.mjs';
 import { pathData } from './export.mjs';
 import { setupColorEditor } from './print-color-ui.mjs';
-import { projectLimit } from './print-color.mjs';
+import { colorForExport, projectLimit } from './print-color.mjs';
 import { presetExample } from './artwork-preview.mjs';
-import { studioSystem, studioSystems } from './artwork-studio.mjs';
+import { studioSystem, systemsForTemplate } from './artwork-studio.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -115,8 +115,8 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   const projects = new Map();
   let active, enabled = false, dock = '';
   const dockWindow = $('workbench-dock');
-  const dockTools = new Map([['catalog','catalog-tab'],['dimensions','dimensions-tab'],['artwork','artwork-mode']]);
-  const dockTitles = { catalog:'Что оформляем?', dimensions:'Размеры', artwork:'Оформление' };
+  const dockTools = new Map([['catalog','catalog-tab'],['dimensions','dimensions-tab'],['artwork','artwork-mode'],['layers','layers-tab']]);
+  const dockTitles = { catalog:'Каталог', dimensions:'Конструкция', artwork:'Оформление', layers:'Слои' };
   const panel = $('artwork-settings'), fieldPanel = $('artwork-fields');
   const picker = $('font-picker'), fontOptions = $('font-options'), fontSearch = $('font-search');
   const fontRole=$('artwork-font-role');
@@ -124,7 +124,8 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   const sameFont={id:'',name:'Как у названия'};
   let previews = {}, previewsLoading, targets = [], targetSignature = '', thumbnailContext={}, thumbnailFrame=0;
   const get = () => projects.get(active.id);
-  const colorEditor=setupColorEditor({get,update,notify,download,palette:()=>styles.find(style=>style.id===get().style)});
+  const colorEditor=setupColorEditor({get,update,notify,download,allowProfileFiles:allowProjectFile,
+    palette:()=>styles.find(style=>style.id===get().style)});
   const systemsBox=dom('div',{className:'art-system-field'});
   const systemButtons=dom('div',{className:'art-system-buttons'});
   systemButtons.setAttribute('role','group');
@@ -149,7 +150,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   }
 
   function displayMode() {
-    if (!active?.make && dock !== 'catalog') dock = '';
+    if (!active?.make && (dock==='artwork'||dock==='dimensions')) dock='';
     if (dock !== 'artwork' && picker.matches(':popover-open')) picker.hidePopover();
     panel.hidden = !active?.make;
     $('workspace').dataset.mode = enabled ? 'artwork' : 'drawing';
@@ -170,7 +171,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     const state=get();
     systemsBox.hidden=active.id==='partition-grid';
     if (systemsBox.hidden) return;
-    systemButtons.replaceChildren(...studioSystems.map(system=>{
+    systemButtons.replaceChildren(...systemsForTemplate(active.id).map(system=>{
       const button=dom('button',{type:'button',className:'art-choice'});
       button.dataset.designSystem=system.id;
       button.setAttribute('aria-pressed',String(system.id===state.studio));
@@ -661,30 +662,35 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     if (control) showArtPage(control.dataset.artPage);
   });
 
-  function switchDock(target) {
-    if (dock === target) return;
-    dock = target;
+  function switchDock(target,{focusSearch=false}={}) {
+    if (dock===target) return;
+    dock=target;
     displayMode();
-    $('inspector-body').scrollTop = 0;
+    $('inspector-body').scrollTop=0;
     if (dock==='artwork') refreshThumbnails();
+    if (dock==='catalog'&&focusSearch) $('catalog-search').focus({preventScroll:true});
   }
   function dismissDock() {
     const trigger = $(dockTools.get(dock));
     switchDock('');
     trigger?.focus({preventScroll:true});
   }
-  function toggleDock(target) {
-    if (dock === target) dismissDock();
-    else switchDock(target);
+  function toggleDock(target,options) {
+    if (dock===target) dismissDock();
+    else switchDock(target,options);
   }
   $('close-workbench-dock').addEventListener('click', dismissDock);
-  dockWindow.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || picker.matches(':popover-open')) return;
+  document.addEventListener('keydown',event=>{
+    if (event.key!=='Escape'||event.defaultPrevented||!dockWindow.open||
+        document.querySelector('dialog:modal')||picker.matches(':popover-open')) return;
+    const owner=event.target.closest('dialog');
+    if (owner&&owner!==dockWindow) return;
     event.preventDefault();
     dismissDock();
   });
-  $('catalog-tab').addEventListener('click',() => toggleDock('catalog'));
+  $('catalog-tab').addEventListener('click',event=>toggleDock('catalog',{focusSearch:event.detail===0}));
   $('dimensions-tab').addEventListener('click',() => toggleDock('dimensions'));
+  $('layers-tab').addEventListener('click',() => toggleDock('layers'));
   $('drawing-mode').addEventListener('click',() => {
     enabled = false;
     if (dock === 'artwork') switchDock('');
@@ -913,6 +919,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     chooseItem,
     selectDock: switchDock,
     projectSnapshot,
+    canEditPrintColors:()=>Boolean(active?.make),
     importBase,
     productDraft,
     openProject,
@@ -937,7 +944,12 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
       return false;
     },
     result(geometry,values) {
-      if (!enabled) return geometry;
+      if (!enabled) {
+        const artwork=[];
+        const result={...geometry,artwork,...colorForExport(get().printColor,artwork,geometry.paths)};
+        colorEditor.sync(result);
+        return result;
+      }
       if (thumbnailContext.geometry!==geometry) {
         thumbnailContext={geometry,values};
         if (thumbnailFrame) cancelAnimationFrame(thumbnailFrame);

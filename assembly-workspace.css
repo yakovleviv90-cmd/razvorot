@@ -1,0 +1,154 @@
+#assembly-window .assembly-plane {
+  width: 100%;
+  height: clamp(216px, 42dvh, 390px);
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 42% 25%, #f5efe5 5%, #e8dfd3 65%, #dbd3c7 100%);
+  touch-action: none;
+  animation: none;
+}
+
+#assembly-window[data-neutral-preview] .assembly-plane {
+  background: radial-gradient(ellipse at 42% 25%, #f1f1f1 5%, #e1e1e1 65%, #d2d2d2 100%);
+}
+
+#assembly-window .assembly-plane:focus-visible {
+  outline: 2px solid var(--accent, #1d645c);
+  outline-offset: -2px;
+}
+
+#assembly-window .assembly-contact-shadow {
+  background:
+    radial-gradient(ellipse at 51% 49%, rgb(49 35 27 / 37%) 2%, rgb(52 40 33 / 17%) 39%, transparent 69%),
+    radial-gradient(ellipse at 53% 54%, rgb(49 42 39 / 19%) 16%, transparent 72%);
+}
+
+#assembly-window .fold-face {
+  background-color: #e7d2ab;
+  box-shadow: inset 0 0 0 .65px rgb(87 57 29 / 54%);
+}
+
+#assembly-window .fold-pivot[data-round] .fold-face,
+#assembly-window .fold-facet .fold-face { box-shadow: none; }
+
+#assembly-window .fold-face[data-fold-active]::after {
+  box-shadow: inset 0 0 0 1px rgb(110 79 48 / 44%);
+}
+
+#assembly-window .assembly-bar {
+  display: grid;
+  width: 100%;
+  gap: 7px;
+  padding: 8px 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+#assembly-window .fold-progress {
+  grid-row: 1;
+  display: grid;
+  height: auto;
+  grid-template-columns: 1fr;
+  gap: 1px;
+}
+
+#assembly-window #fold-step {
+  min-height: 1.4em;
+  max-height: 2.8em;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted, #52605a);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+#assembly-window #fold-progress {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent, #1d645c);
+}
+
+#assembly-window .assembly-actions {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 170px) repeat(2, 40px);
+  justify-content: center;
+  align-items: stretch;
+  gap: 5px;
+}
+
+#assembly-window .assembly-actions button {
+  min-height: 40px;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+#assembly-window #fold-rotate svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#assembly-window .assembly-actions #fold-play {
+  color: var(--white, #fff);
+  background: var(--accent, #1d645c);
+  border: 1px solid var(--accent, #1d645c);
+  font-weight: 650;
+}
+
+#assembly-window .assembly-actions #fold-play:disabled {
+  color: var(--muted, #52605a);
+  background: transparent;
+  border-color: var(--line, #c9c4bd);
+}
+
+#assembly-window #fold-note {
+  margin: 4px 0 0;
+  min-height: 0;
+  color: var(--muted, #52605a);
+  line-height: 1.35;
+  font-size: .79rem;
+}
+
+#assembly-window .fold-zoom {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+#assembly-window .fold-zoom button,
+#assembly-window #fold-view,
+#assembly-window #fold-rotate,
+#assembly-window #neutral-view {
+  min-height: 38px;
+  border: 1px solid var(--line, #c9c4bd);
+  border-radius: 7px;
+  background-color: var(--white, #fff);
+  color: var(--ink, #282c26);
+}
+
+#assembly-window #neutral-view[aria-pressed=true] {
+  background: var(--accent, #1d645c);
+  color: var(--white, #fff);
+  border-color: var(--accent, #1d645c);
+}
+
+@media (max-width: 620px) {
+  #assembly-window .assembly-plane { height: clamp(188px, 34dvh, 300px); }
+  #assembly-window .assembly-actions { grid-template-columns: 44px minmax(0, 152px) repeat(2, 44px); }
+  #assembly-window .assembly-actions button { min-height: 44px; }
+  #assembly-window .fold-zoom button,
+  #assembly-window #fold-view,
+  #assembly-window #fold-rotate,
+  #assembly-window #neutral-view { min-height: 44px; }
+}

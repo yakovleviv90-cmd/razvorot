@@ -58,13 +58,15 @@ function sourceTexture(panel,art,index) {
   return svg;
 }
 
-export function setupAssembly({onFlat}) {
+export function setupAssembly() {
   const plane = $('assembly-plane'), toggle = $('fold-toggle');
+  const panelWindow=$('assembly-window'), close=$('close-assembly'), neutral=$('neutral-view');
   const bar = $('assembly-bar'), back = $('fold-prev'), next = $('fold-next'), play = $('fold-play');
-  const progress = $('fold-progress'), view = $('fold-view');
+  const progress = $('fold-progress'), view = $('fold-view'), status=$('fold-step');
+  progress.step='any';
   const seamView = view.querySelector('[value="seam"]');
   const zoomIn = $('fold-zoom-in'), zoomOut = $('fold-zoom-out'), fit = $('fold-fit');
-  const zoomGroup = fit?.closest('.fold-zoom');
+  const zoomGroup = zoomIn?.closest('.fold-zoom');
   const roundType = id => ['label-cylinder','label-cone','cup-artwork','bottle-wrap','jar-wrap'].includes(id);
   const caption = id => roundType(id) ? 'Примерить 3D' : 'Посмотреть в 3D';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -76,13 +78,20 @@ export function setupAssembly({onFlat}) {
   plane.setAttribute('aria-label','Объёмный просмотр упаковки. Стрелки поворачивают вид. Плюс и минус меняют масштаб. Ноль вписывает изделие.');
   camera.append(rig); plane.append(camera);
 
-  let input, model, active=false, playing=false, timer=0, animation=0, step=0, position=0;
+  let input, model, active=false, playing=false, timer=0, animation=0, position=0, shownStep;
   let yaw=-32, pitch=-18, angle='perspective', viewedId, pointer;
-  let framing='trajectory';
+  let framing='trajectory', cameraRotation=new DOMMatrix();
   const zooms={trajectory:1,result:1};
   let entries=[], anchor=[0,0,0], envelope=[], resultEnvelope=[], sceneArt, sceneRevision=0;
   let mesh, meshPending=false, sceneToken=0;
   const last = () => model.steps.length - 1;
+  const previousStep = () => Math.max(0,Math.ceil(position)-1);
+  const nextStep = () => Math.min(last(),Math.floor(position)+1);
+  function labelToggle(text) {
+    toggle.setAttribute('aria-label',text);
+    const label=toggle.querySelector('.sr-only');
+    if (label) label.textContent=text;
+  }
   const defaultAngles = () => roundType(input?.item.id) ? [-8,-12] : [-32,-18];
 
   function matrix(pose) {
@@ -100,13 +109,16 @@ export function setupAssembly({onFlat}) {
 
   function showCamera() {
     if (!active||!entries.length) return;
-    const rotation=new DOMMatrix().rotateAxisAngleSelf(1,0,0,pitch).rotateAxisAngleSelf(0,1,0,yaw);
+    cameraRotation=new DOMMatrix().rotateAxisAngleSelf(1,0,0,pitch).rotateAxisAngleSelf(0,1,0,yaw);
     const points=framing==='result' && resultEnvelope.length ? resultEnvelope : envelope;
     const zoom=zooms[framing];
-    const scale=assemblyScale(points.map(point=>rotation.transformPoint(point)),plane.clientWidth,plane.clientHeight,perspective,zoom);
+    const width=plane.clientWidth, height=plane.clientHeight;
+    if (!width || !height) return;
+    const scale=assemblyScale(points.map(point=>cameraRotation.transformPoint(point)),width,height,perspective,zoom);
     camera.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg)';
     rig.style.transform='scale3d('+[scale,scale,scale].join(',')+') translate3d('+anchor.map(value=>-value+'px').join(',')+')';
-    mesh?.setCamera({width:plane.clientWidth,height:plane.clientHeight,perspective,scale,rotation,anchor});
+    if (mesh) mesh.setCamera({width,height,perspective,scale,rotation:cameraRotation,anchor});
+    else if (!meshPending) for (const entry of entries) if (entry.normal) lightPanel(entry);
     if (zoomOut) zoomOut.disabled=zoom<=.5;
     if (zoomIn) zoomIn.disabled=zoom>=2.4;
     if (fit) fit.disabled=zoom===1 && (position!==last() || framing==='result');
@@ -188,14 +200,28 @@ export function setupAssembly({onFlat}) {
     sceneRevision++;
   }
 
+  function lightPanel(entry) {
+    const {panel,face,printed}=entry;
+    const normal=cameraRotation.transformPoint(entry.normal);
+    const magnitude=Math.hypot(normal.x,normal.y,normal.z)||1;
+    const side=normal.z<0&&!panel.texture ? -1 : 1;
+    const facing=Math.max(0,side*(normal.x*-.36-normal.y*.66+normal.z*.66)/magnitude);
+    const shade=(.23*(1-facing)).toFixed(3);
+    if (shade===entry.shade) return;
+    if (panel.tint && !panel.tint.startsWith('rgba')) face.style.setProperty('--face-shade',shade);
+    printed?.style.setProperty('--face-shade',shade);
+    entry.shade=shade;
+  }
+
   function drawAt(at) {
     position=at;
-    shadow.style.opacity=String(Math.max(0,Math.min(1,1+(at-last())*2)));
+    const contact=Math.max(0,Math.min(1,1+(at-last())*.75));
+    shadow.style.opacity=String(contact*contact);
     if (mesh) { mesh.draw(at); return; }
     if (meshPending) return;
     const world=new Map();
     for (const entry of entries) {
-      const {panel,pivot,face,printed}=entry;
+      const {panel,pivot,face}=entry;
       const pose=panelAt(panel,at);
       const local=matrix(pose);
       const location=world.get(panel.parent)?.multiply(local)??local;
@@ -205,35 +231,29 @@ export function setupAssembly({onFlat}) {
       paintFace(entry,visible);
       const css=transform(pose);
       if (css!==entry.transform) { pivot.style.transform=css; entry.transform=css; }
-      if (!visible) continue;
-      const normal=location.transformPoint(new DOMPoint(0,0,1,0));
-      const magnitude=Math.hypot(normal.x,normal.y,normal.z)||1;
-      const facing=Math.max(0,(normal.x*.35-normal.y*.73+normal.z*.59)/magnitude);
-      const shade=String(.19*(1-facing));
-      if (shade!==entry.shade) {
-        if (panel.tint && !panel.tint.startsWith('rgba')) face.style.setProperty('--face-shade',shade);
-        printed?.style.setProperty('--face-shade',shade);
-        entry.shade=shade;
-      }
+      entry.normal=visible ? location.transformPoint(new DOMPoint(0,0,1,0)) : undefined;
+      if (entry.normal) lightPanel(entry);
     }
   }
 
   function updateControls() {
     const end=last();
-    back.disabled=meshPending||step<=0;
-    next.disabled=meshPending||step>=end;
-    play.disabled=meshPending||end<=0;
     const reached=position===end;
-    play.textContent=playing ? 'Пауза' : reached ? 'Показать сборку' : position ? 'Продолжить' : 'Собрать';
-    play.setAttribute('aria-label',play.textContent);
-    const stage=end ? (step+1)+' / '+(end+1)+' · '+model.steps[step] : model.steps[0];
-    $('fold-step').textContent=stage;
-    progress.max=end;
-    progress.value=step;
+    back.disabled=meshPending||position<=0;
+    next.disabled=meshPending||reached;
+    play.disabled=meshPending||end<=0;
+    const action=playing ? 'Пауза' : reached ? 'Показать сборку' : position ? 'Продолжить' : 'Собрать';
+    if (play.textContent!==action) play.textContent=action;
+    progress.value=position.toFixed(3);
     progress.disabled=meshPending||end<=0;
-    progress.setAttribute('aria-valuetext',stage);
     if (fit) fit.disabled=zooms[framing]===1 && (!reached || framing==='result');
-    for(const {panel,face} of entries) {
+    const step=Math.ceil(position);
+    if (step===shownStep) return;
+    shownStep=step;
+    const stage=end ? (step+1)+' / '+(end+1)+' · '+model.steps[step] : model.steps[0];
+    status.textContent=stage;
+    progress.setAttribute('aria-valuetext',stage);
+    for (const {panel,face} of entries) {
       face?.toggleAttribute('data-fold-active',model.grade==='folding'&&step>0&&step<end&&panel.poses.some(pose=>pose.step===step));
     }
   }
@@ -248,7 +268,6 @@ export function setupAssembly({onFlat}) {
   function go(destination, animate = true, onEnd) {
     cancelAnimationFrame(animation);
     animation=0;
-    step=destination;
     const from=position;
     function finish() {
       drawAt(destination);
@@ -257,14 +276,14 @@ export function setupAssembly({onFlat}) {
       if (onEnd) onEnd();
     }
     if (!animate||motion.matches||from===destination) { finish(); return; }
-    updateControls();
-    const length=640*Math.min(1,Math.abs(destination-from));
+    const length=640*Math.abs(destination-from);
     const begin=performance.now();
     function frame(time) {
       const part=Math.min(1,(time-begin)/length);
       if (part>=1) { finish(); return; }
       const eased=part*part*(3-2*part);
       drawAt(from+(destination-from)*eased);
+      updateControls();
       animation=requestAnimationFrame(frame);
     }
     animation=requestAnimationFrame(frame);
@@ -272,21 +291,22 @@ export function setupAssembly({onFlat}) {
 
   function advance() {
     if (!playing||!active) return;
-    const destination=Math.min(last(),Math.floor(position)+1);
+    const destination=nextStep();
     go(destination,true,()=>{
       if (destination===last()) { stop(); updateControls(); return; }
-      timer=setTimeout(advance,motion.matches ? 600 : 240);
+      timer=setTimeout(advance,motion.matches ? 600 : 150);
     });
   }
 
-  function start(delay = 160) {
+  function start() {
     if (!model||!last()) return;
     stop();
+    if (position===last()) position=0;
     setFraming('trajectory');
-    if (position===last()) { step=0; drawAt(0); }
+    drawAt(position);
     playing=true;
     updateControls();
-    timer=setTimeout(advance,delay);
+    advance();
   }
 
   function createDomPanels() {
@@ -337,13 +357,15 @@ export function setupAssembly({onFlat}) {
     }
     view.value=angle;
     if (openResult) framing='result';
-    step=openResult ? last() : Math.min(step,last());
+    position=openResult ? last() : Math.min(position,last());
+    shownStep=undefined;
+    progress.max=last();
     $('fold-note').textContent=model.note;
     fitTrajectory();
     function ready() {
       meshPending=false;
       showCamera();
-      go(step,false);
+      go(position,false);
     }
     if (!model.deforming) {
       updateArtwork(geometry.artwork);
@@ -352,7 +374,6 @@ export function setupAssembly({onFlat}) {
       return;
     }
     meshPending=true;
-    position=step;
     updateControls();
     const token=sceneToken;
     function fallback() {
@@ -374,23 +395,24 @@ export function setupAssembly({onFlat}) {
     }).catch(fallback);
   }
 
-  function show(on) {
+  function show(on, returnFocus=false) {
     stop();
     active=on;
+    if (panelWindow) panelWindow.hidden=!on;
     plane.hidden=!on;
     bar.hidden=!on;
-    $('drawing-plane').hidden=on;
-    const stage=plane.closest('.stage');
-    stage.querySelector('.stage-foot').hidden=on;
-    stage.querySelector('.zoom').hidden=on;
-    $('stage-mode-label').textContent=on ? 'Сборка' : 'Развёртка';
     view.hidden=!on;
     if (zoomGroup) zoomGroup.hidden=!on;
-    toggle.querySelector('span').textContent=on ? 'К развёртке' : caption(input?.item.id);
+    labelToggle(on ? 'Закрыть 3D-сборку' : caption(input?.item.id));
     toggle.setAttribute('aria-pressed',String(on));
-    if (!on) { disposeMesh(); onFlat(); return; }
+    if (!on) {
+      disposeMesh();
+      if (returnFocus && !toggle.disabled) toggle.focus({preventScroll:true});
+      return;
+    }
     seamView.hidden=!roundType(input.item.id);
     build(true);
+    if (active && panelWindow) plane.focus({preventScroll:true});
   }
 
   function zoomBy(factor) {
@@ -401,23 +423,53 @@ export function setupAssembly({onFlat}) {
     framing=position===last() ? 'result' : 'trajectory';
     zooms[framing]=1;
     showCamera();
+    if (fit?.disabled && document.activeElement===fit) plane.focus({preventScroll:true});
   }
   function orbitTo(target) { angle=target; view.value=target; showCamera(); }
 
-  toggle.addEventListener('click',()=> { if (input?.item.make && input.geometry) show(!active); });
-  progress.addEventListener('input', () => {
-    stop();
-    const destination=progress.valueAsNumber;
-    setFraming(destination===last() ? 'result' : 'trajectory');
-    go(destination,false);
-  });
-  play.addEventListener('click',()=> { if (playing) { stop(); updateControls(); } else start(); });
-  back.addEventListener('click',()=> {
+  function seek(destination, animate=false) {
+    if (!model||!Number.isFinite(destination)) return;
+    if (Math.abs(destination-position)<.0005) {
+      if (playing) { stop(); updateControls(); }
+      return;
+    }
     stop();
     setFraming('trajectory');
-    go(Math.max(0,step-1));
+    go(destination,animate);
+  }
+
+  toggle.addEventListener('click',()=> { if (input?.item.make && input.geometry) show(!active,active); });
+  close?.addEventListener('click',()=>show(false,true));
+  panelWindow?.addEventListener('keydown',event=>{
+    if (event.key!=='Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const options=event.target.closest('.assembly-options[open]');
+    if (options) {
+      options.open=false;
+      options.querySelector('summary')?.focus({preventScroll:true});
+      return;
+    }
+    show(false,true);
   });
-  next.addEventListener('click',()=> { stop(); go(Math.min(last(),step+1)); });
+  if (panelWindow) neutral?.addEventListener('click',()=>{
+    const enabled=panelWindow.toggleAttribute('data-neutral-preview');
+    neutral.setAttribute('aria-pressed',String(enabled));
+  });
+  progress.addEventListener('input',()=>seek(progress.valueAsNumber));
+  progress.addEventListener('keydown',event=>{
+    if (event.altKey||event.ctrlKey||event.metaKey) return;
+    const key=event.key;
+    if (!['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End','PageDown','PageUp'].includes(key)) return;
+    event.preventDefault();
+    if (key==='Home') seek(0);
+    else if (key==='End') seek(last());
+    else if (['ArrowLeft','ArrowDown','PageDown'].includes(key)) seek(previousStep());
+    else seek(nextStep());
+  });
+  play.addEventListener('click',()=> { if (playing) { stop(); updateControls(); } else start(); });
+  back.addEventListener('click',()=>seek(previousStep(),true));
+  next.addEventListener('click',()=>seek(nextStep(),true));
   view.addEventListener('change',()=>{
     const angles={perspective:defaultAngles(),front:[0,0],back:[180,0],side:[-90,0],top:[0,-76],bottom:[0,76],seam:[180,-8]};
     if (!angles[view.value]) return;
@@ -429,6 +481,7 @@ export function setupAssembly({onFlat}) {
   zoomOut?.addEventListener('click',()=>zoomBy(.8));
   fit?.addEventListener('click',fitCamera);
   plane.addEventListener('keydown',event=>{
+    if (event.altKey||event.ctrlKey||event.metaKey) return;
     if (['+','=','-','0'].includes(event.key)) {
       event.preventDefault();
       if (event.key==='0') fitCamera();
@@ -444,7 +497,7 @@ export function setupAssembly({onFlat}) {
     orbitTo('custom');
   });
   plane.addEventListener('pointerdown',event=>{
-    if (event.button!==0) return;
+    if (!event.isPrimary || event.button!==0) return;
     pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
     plane.setPointerCapture(event.pointerId);
   });
@@ -457,6 +510,9 @@ export function setupAssembly({onFlat}) {
   });
   plane.addEventListener('lostpointercapture',()=> { pointer=undefined; });
   document.addEventListener('visibilitychange',()=> { if (document.hidden&&active&&playing) { stop(); updateControls(); } });
+  motion.addEventListener('change',()=>{
+    if (motion.matches&&active) { stop(); updateControls(); }
+  });
   new ResizeObserver(showCamera).observe(plane);
 
   return {
@@ -465,7 +521,7 @@ export function setupAssembly({onFlat}) {
       const shapeChanged=changed||Object.keys(values).some(key=>input?.values[key]!==values[key]);
       input={item,values,geometry};
       toggle.disabled=!item.make||!geometry;
-      if (!active) toggle.querySelector('span').textContent=caption(item.id);
+      if (!active) labelToggle(caption(item.id));
       if (active && toggle.disabled) show(false);
       else if (active && shapeChanged) {
         stop();

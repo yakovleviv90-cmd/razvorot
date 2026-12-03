@@ -8,120 +8,144 @@
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
   <meta name="description" content="Параметрические развёртки упаковки в SVG и PDF в масштабе 1:1.">
-  <meta name="theme-color" content="#dce4ef">
+  <meta name="theme-color" content="#f4efe6">
   <title>Разворот — развёртки упаковки</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 10h8V4h8v6h8v12h-8v6h-8v-6H4z' fill='none' stroke='%23151515' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./artwork-choices.css">
   <link rel="stylesheet" href="./shell.css">
   <link rel="stylesheet" href="./project-ui.css">
+  <link rel="stylesheet" href="./assembly-workspace.css">
   <script type="module" src="./app.mjs"></script>
   <script type="module" src="./shell.mjs"></script>
 </head>
-<body>
-  <a class="skip" href="#workspace">К развёртке</a>
-  <header class="topline wrap">
-    <h1 class="site-title"><a href="./">Разворот</a></h1>
-    <nav class="project-nav" aria-label="Проекты">
-      <button class="text-button" id="show-local-projects" type="button" aria-haspopup="dialog">Мои проекты</button>
+<body class="editor-page">
+  <a class="skip" href="#drawing-plane">К развёртке</a>
+  <header class="workspace-bar">
+    <nav class="workspace-nav" aria-label="Изделие">
+      <button type="button" id="catalog-tab" class="tab" aria-pressed="false" aria-controls="workbench-dock">Каталог</button>
+      <button type="button" id="dimensions-tab" class="tab" aria-pressed="false" aria-controls="workbench-dock">Конструкция</button>
     </nav>
-    <button class="button load-data" id="load-product-data" type="button" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 15v5h14v-5"/></svg>
-      <span>Загрузить данные</span>
+    <button id="export-contents" class="workspace-export" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7"/></svg>
+      Экспорт 1:1
     </button>
   </header>
 
-  <main class="wrap workspace" id="workspace">
+  <main class="workspace" id="workspace">
     <section class="drawing" aria-labelledby="drawing-heading">
       <div class="stage">
-        <div class="drawing-head">
-          <div class="drawing-identity">
-            <h2 id="drawing-heading">Четырёхклапанный короб</h2>
-            <p id="demo-status" hidden>Учебное оформление</p>
-          </div>
-          <nav class="inspector-tabs" aria-label="Конструкция и файлы">
-            <button type="button" id="catalog-tab" class="tab" aria-pressed="false" aria-controls="workbench-dock">Изделие</button>
-            <button type="button" id="dimensions-tab" class="tab" aria-pressed="false" aria-controls="workbench-dock">Размеры</button>
-            <button id="drawing-mode" class="tab" type="button" aria-pressed="true" title="Показать чистый технический чертёж">Чертёж</button>
-            <button id="export-contents" class="tab" type="button" aria-haspopup="dialog">Экспорт</button>
-          </nav>
+        <div class="artwork-plane" id="drawing-plane" tabindex="0" role="region" aria-label="Холст развёртки" aria-describedby="canvas-help"></div>
+        <span class="sr-only" id="canvas-help">Перетаскивай холст или используй стрелки. Плюс и минус меняют масштаб. Ноль вписывает развёртку.</span>
+        <div class="canvas-toolbar" role="toolbar" aria-label="Инструменты холста">
+          <button type="button" id="preview-annotations" aria-pressed="false" aria-controls="drawing-plane" aria-label="Размеры на холсте">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 13-13 5 5L8 21zM8 11l2 2m1-5 2 2m1-5 2 2m-5 7 2 2"/></svg><span>Размеры</span>
+          </button>
+          <button type="button" id="layers-tab" aria-expanded="false" aria-controls="workbench-dock" aria-label="Слои">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-5 9 5-9 5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><span>Слои</span>
+          </button>
+          <button type="button" id="artwork-mode" aria-expanded="false" aria-controls="workbench-dock" aria-label="Оформление">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c-3-1-2-5 1-5 3 0 3 4 0 5zm2-6 10-10 4 4L11 17m3-11 4 4"/></svg><span>Дизайн</span>
+          </button>
+          <button type="button" id="fold-toggle" aria-pressed="false" aria-controls="assembly-window" aria-label="3D-сборка" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v8"/></svg><span>3D</span>
+          </button>
         </div>
-        <div class="artwork-plane" id="drawing-plane"></div>
-        <div class="assembly-plane" id="assembly-plane" hidden></div>
-        <div class="viewport-controls">
-          <nav class="view-switcher" aria-label="Просмотр и оформление">
-            <button type="button" id="flat-view" class="tab" aria-pressed="true" aria-controls="drawing-plane">2D</button>
-            <button type="button" id="fold-toggle" class="tab" aria-pressed="false" aria-controls="assembly-plane" disabled>
-              <span class="sr-only">Собрать 3D</span><strong aria-hidden="true">3D</strong>
+        <div class="canvas-zoom" role="group" aria-label="Положение и масштаб развёртки">
+          <button type="button" id="canvas-pan" aria-label="Перемещение холста" aria-pressed="true" aria-controls="drawing-plane">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-2 0-3.5-.8-5-2.5L4 15a1.5 1.5 0 0 1 2-2z"/></svg>
+          </button>
+          <button type="button" id="zoom-out" aria-label="Уменьшить">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <output id="zoom-level" aria-label="Масштаб относительно вписанной развёртки">100%</output>
+          <button type="button" id="zoom-in" aria-label="Увеличить">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+          </button>
+          <button type="button" id="zoom-fit" aria-label="Вписать развёртку">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+          </button>
+        </div>
+        <div id="workspace-project-status"></div>
+        <details class="drawing-details workspace-meta">
+          <summary>
+            <span id="drawing-heading">Четырёхклапанный короб</span>
+            <span class="drawing-code measure" id="drawing-code"></span>
+            <output class="measure" id="drawing-size"></output>
+          </summary>
+          <div class="drawing-meta">
+            <p id="demo-status" hidden>Учебное оформление</p>
+            <p class="drawing-spec" id="drawing-spec" hidden></p>
+            <p id="drawing-note"></p>
+            <a id="drawing-source" target="_blank" rel="noopener noreferrer" hidden>Источник</a>
+            <div class="legend" id="legend" aria-label="Линии чертежа"></div>
+            <p id="privacy-note">Размеры сохраняются в браузере. Открытые чертежи обрабатываются на этом устройстве.</p>
+          </div>
+        </details>
+        <section id="assembly-window" class="assembly-window" role="dialog" aria-modal="false" aria-labelledby="assembly-heading" hidden>
+          <header class="dock-head">
+            <h2 id="assembly-heading">3D-сборка</h2>
+            <button type="button" class="panel-close" id="close-assembly" aria-label="Закрыть 3D-сборку">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
-            <button type="button" id="artwork-mode" class="tab" aria-pressed="false" aria-controls="workbench-dock">Оформление</button>
-          </nav>
-          <div class="viewport-view-tools">
-            <button type="button" class="neutral-view" id="fold-rotate" aria-label="Повернуть изделие" title="Повернуть изделие">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8M4 5v5h5"/></svg>
-            </button>
-            <details class="view-settings">
-              <summary>Вид</summary>
-              <div class="stage-tools">
-                <span class="measure" id="stage-mode-label">Развёртка</span>
-                <div class="preview-surface-tools">
-                  <label class="sr-only" for="fold-view">Ракурс 3D</label>
-                  <select class="fold-view-control" id="fold-view" aria-label="Ракурс 3D" hidden>
-                    <option value="perspective">Под углом</option>
-                    <option value="front">Лицевая сторона</option>
-                    <option value="back">Оборот</option>
-                    <option value="side">Сбоку</option>
-                    <option value="top">Сверху</option>
-                    <option value="bottom">Снизу</option>
-                    <option value="seam" hidden>Область стыка</option>
-                    <option value="custom" hidden>Свой ракурс</option>
-                  </select>
-                  <button type="button" class="neutral-view" id="neutral-view" aria-pressed="false" aria-controls="assembly-plane" aria-label="Нейтральный фон" title="Нейтральное поле для оценки цвета" hidden><span>Серый фон</span></button>
-                </div>
-                <div class="fold-zoom" id="fold-zoom" role="group" aria-label="Масштаб сборки" hidden>
-                  <button type="button" id="fold-zoom-out" aria-label="Уменьшить в 3D"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7h10v2H3z"/></svg></button>
-                  <button type="button" id="fold-fit">В кадр</button>
-                  <button type="button" id="fold-zoom-in" aria-label="Увеличить в 3D"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3h2v4h4v2H9v4H7V9H3V7h4z"/></svg></button>
-                </div>
-                <div class="zoom" role="group" aria-label="Вид развёртки">
-                  <button type="button" id="preview-annotations" aria-pressed="true" aria-controls="drawing-plane" title="Размерные линии и названия сторон">Пометки</button>
-                  <button type="button" id="zoom-out" aria-label="Уменьшить"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7h10v2H3z"/></svg></button>
-                  <button type="button" id="zoom-fit">По листу</button>
-                  <button type="button" id="zoom-in" aria-label="Увеличить"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3h2v4h4v2H9v4H7V9H3V7h4z"/></svg></button>
-                </div>
-                <div class="stage-foot">
-                  <div class="legend" id="legend" aria-label="Линии чертежа"></div>
-                  <output class="measure" id="drawing-size"></output>
-                </div>
-                <p id="fold-note"></p>
-              </div>
-            </details>
+          </header>
+          <div class="assembly-figure">
+            <div class="assembly-plane" id="assembly-plane" hidden></div>
+            <button type="button" class="button button-outline" id="fold-fit" aria-controls="assembly-plane">В кадр</button>
           </div>
           <div class="assembly-bar" id="assembly-bar" hidden>
-            <div class="assembly-actions">
-              <button type="button" class="button button-outline" id="fold-prev" aria-label="Предыдущий шаг" title="Предыдущий шаг">‹</button>
-              <button type="button" class="button button-outline" id="fold-play">Собрать</button>
-              <button type="button" class="button button-outline" id="fold-next" aria-label="Следующий шаг" title="Следующий шаг">›</button>
-            </div>
             <div class="fold-progress">
+              <input id="fold-progress" type="range" min="0" max="1" value="0" aria-label="Ход сборки">
               <p class="measure" id="fold-step" role="status"></p>
-              <input id="fold-progress" type="range" min="0" max="1" value="0" aria-label="Шаг сборки">
             </div>
+            <div class="assembly-actions">
+              <button type="button" class="button button-outline" id="fold-prev" aria-label="Предыдущий шаг">‹</button>
+              <button type="button" class="button" id="fold-play">Показать сборку</button>
+              <button type="button" class="button button-outline" id="fold-next" aria-label="Следующий шаг">›</button>
+              <button type="button" class="button button-outline" id="fold-rotate" aria-label="Повернуть изделие">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8M4 5v5h5"/></svg>
+              </button>
+            </div>
+            <details class="assembly-options">
+              <summary>Ракурс, фон и масштаб</summary>
+              <div class="preview-surface-tools">
+                <select id="fold-view" class="fold-view-control" aria-label="Ракурс 3D" hidden>
+                  <option value="perspective">Под углом</option><option value="front">Лицевая сторона</option>
+                  <option value="back">Оборот</option><option value="side">Сбоку</option>
+                  <option value="top">Сверху</option><option value="bottom">Снизу</option>
+                  <option value="seam" hidden>Область стыка</option><option value="custom" hidden>Свой ракурс</option>
+                </select>
+                <button type="button" class="neutral-view button button-outline" id="neutral-view" aria-pressed="false" aria-controls="assembly-plane">Серый фон</button>
+              </div>
+              <div class="fold-zoom" id="fold-zoom" role="group" aria-label="Масштаб сборки" hidden>
+                <button type="button" id="fold-zoom-out" aria-label="Уменьшить в 3D">−</button>
+                <button type="button" id="fold-zoom-in" aria-label="Увеличить в 3D">+</button>
+              </div>
+            </details>
+            <p id="fold-note"></p>
           </div>
-        </div>
+        </section>
       </div>
       <dialog class="workspace-inspector" id="workbench-dock" aria-labelledby="dock-heading">
         <div class="dock-head">
           <h3 id="dock-heading">Что оформляем?</h3>
-          <button type="button" class="text-button" id="close-workbench-dock" aria-label="Закрыть настройки вьюпорта">Закрыть</button>
+          <button type="button" class="panel-close" id="close-workbench-dock" aria-label="Закрыть панель">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
         </div>
         <div class="inspector-body" id="inspector-body">
         <section class="sidebar" id="catalog-panel" aria-label="Виды упаковки">
           <div class="catalog">
             <div class="catalog-tools">
               <label class="sr-only" for="catalog-search">Поиск упаковки</label>
-              <input id="catalog-search" type="search" placeholder="Найти по названию или коду" autocomplete="off">
+              <input id="catalog-search" type="search" placeholder="Название или код" autocomplete="off">
+              <label class="sr-only" for="catalog-family-filter">Семейство упаковки</label>
+              <select id="catalog-family-filter"><option value="">Все виды</option></select>
               <button type="button" class="tab" id="my-drawings" aria-pressed="false" hidden>Мои чертежи</button>
+            </div>
+            <div class="catalog-projects">
+              <button class="button button-outline" id="show-local-projects" type="button" aria-haspopup="dialog">Мои проекты</button>
+              <button class="text-button" id="show-import" type="button" aria-haspopup="dialog">Открыть чертёж</button>
             </div>
             <div id="catalog-subject-buttons" class="catalog-subject-buttons" role="group" aria-label="Виды упаковки"></div>
             <ul class="catalog-list" id="catalog-list" aria-label="Результаты поиска" hidden></ul>
@@ -159,12 +183,20 @@
               <div class="dimension-fields" id="expert-parameters"></div>
             </details>
           </form>
+          <details class="dimension-help">
+            <summary>Как измерить</summary>
+            <ul id="dimension-hints"></ul>
+          </details>
           <div class="parameters-actions">
+            <button class="text-button" id="show-presets" type="button" aria-haspopup="dialog">Мои размеры</button>
             <button class="text-button" id="reset" type="button">Сбросить размеры</button>
             <button class="text-button" id="save-preset" type="button">Сохранить</button>
           </div>
         </section>
         <section id="artwork-settings" class="artwork-settings" aria-label="Настройки оформления" hidden>
+          <div class="artwork-import-row">
+            <button class="button button-outline" id="load-product-data" type="button" aria-haspopup="dialog">Загрузить данные</button>
+          </div>
           <p id="artwork-partition-note" hidden>Внутренняя перегородка остаётся чистой. В проекте сохранится её конструкция и размеры.</p>
           <div id="artwork-design-controls" data-current-art-page="layout">
             <nav class="artwork-subtools" aria-label="Разделы оформления">
@@ -316,24 +348,13 @@
             <input type="file" id="artwork-project-file" accept=".json,application/json" hidden>
           </div>
         </section>
+        <section class="layers-panel" id="layers-panel" aria-label="Слои на холсте">
+          <div id="preview-layer-list"></div>
+          <button id="drawing-mode" class="button button-outline" type="button" aria-pressed="false">Чистый чертёж</button>
+        </section>
         </div>
       </dialog>
-      <details class="drawing-details">
-        <summary>Чертёж и расчёт</summary>
-        <div class="construction-tools">
-          <button class="text-button" id="show-presets" type="button" aria-haspopup="dialog">Мои размеры</button>
-          <button class="text-button" id="show-import" type="button" aria-haspopup="dialog">Открыть чертёж</button>
-        </div>
-        <div class="drawing-meta">
-          <p class="drawing-code measure" id="drawing-code"></p>
-          <p class="drawing-spec" id="drawing-spec" hidden></p>
-          <p id="drawing-note"></p>
-          <a id="drawing-source" target="_blank" rel="noopener noreferrer" hidden>Источник</a>
-        </div>
-      </details>
       <button class="button button-outline" id="card-import" type="button" hidden>Загрузить SVG поставщика</button>
-      <input id="include-guides" type="checkbox" checked hidden>
-      <input id="include-dimensions" type="checkbox" hidden>
       <div class="drawing-diagnostics">
         <p id="error" role="alert" hidden></p>
         <p id="artwork-issues" role="status" hidden></p>
@@ -341,14 +362,13 @@
     </section>
   </main>
 
-  <footer class="wrap footer">
-    <p id="privacy-note">Размеры сохраняются в браузере. Открытые чертежи обрабатываются на этом устройстве.</p>
-    <p>«Разворот»</p>
-  </footer>
-
   <dialog id="export-dialog" aria-labelledby="export-heading">
     <form method="dialog" class="dialog-close"><button type="submit" class="text-button">Закрыть</button></form>
     <h2 id="export-heading">Экспорт 1:1</h2>
+    <label class="export-format-field" for="export-format">Формат
+      <select id="export-format" autofocus><option value="svg">SVG</option><option value="pdf">PDF</option></select>
+    </label>
+    <p class="export-explanation">Состав файла задаётся в этом окне независимо от видимости слоёв на холсте.</p>
     <div class="export-content-choices">
       <label class="art-switch"><input id="include-artwork" type="checkbox" checked> Оформление</label>
       <label class="art-switch"><input id="include-structure" type="checkbox" checked> Чертёж</label>
@@ -358,10 +378,12 @@
     <p class="measure" id="export-page-size"></p>
     <ul class="export-content-layers" id="export-layer-list"></ul>
     <p id="export-ink-list"></p>
-        <div class="download-buttons">
-          <button class="button" id="download-svg" type="button">Скачать SVG <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7h2v2H9v2H7v-2H5V8h2zM1 10h2v4h10v-4h2v6H1z"/></svg></button>
-          <button class="button button-outline" id="download-pdf" type="button">Скачать PDF <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7h2v2H9v2H7v-2H5V8h2zM1 10h2v4h10v-4h2v6H1z"/></svg></button>
-        </div>
+    <div id="export-color-settings"></div>
+    <p id="export-readiness" role="status"></p>
+    <output id="export-feedback" aria-live="polite" hidden></output>
+    <div class="download-buttons">
+      <button class="button" id="download-file" type="button">Скачать SVG</button>
+    </div>
   </dialog>
   <dialog id="presets-dialog">
     <form method="dialog" class="dialog-close"><button type="submit" class="text-button">Закрыть</button></form>

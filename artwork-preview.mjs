@@ -35,7 +35,7 @@ export function presetExample(template,id,style,context={}) {
     }
   }
   const second=panels.find(target=>target.zones.some(zone=>zone.key==='side'||zone.key==='back'));
-  const showSecond=main&&second && ['repeat','info','cover-wrap','cover-band'].includes(id)
+  const showSecond=main&&second && ['repeat','info','cover-wrap','cover-band','cover-contour'].includes(id)
     && main.zones[0].angle===undefined && second.zones[0].angle===undefined;
   const panes=(showSecond ? [main,second] : panels.slice(0,1))
     .map(({clip},index)=>({

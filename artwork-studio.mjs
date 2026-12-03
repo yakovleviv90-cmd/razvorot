@@ -1,11 +1,13 @@
-import { ellipse } from './geometry.mjs';
+import { ellipse, rect } from './geometry.mjs';
 
 export const studioSystems = Object.freeze([
+  { id:'contour', template:'gost-9142-a', name:'Контур', role:'Диагонали через сгиб', preset:'cover-contour', palette:'ember', font:'noto-sans', bodyFont:'', weight:1.04 },
   { id:'warehouse', name:'Склад', role:'Название и маркировка', preset:'info', palette:'store', font:'noto-sans', bodyFont:'', weight:1.04 },
   { id:'retail', name:'Полка', role:'Крупное название и цветовое поле', preset:'framed', palette:'marine', font:'noto-sans', bodyFont:'', weight:1.13 },
   { id:'gift', name:'Подарочная', role:'Выразительное название и мотив на стенках', preset:'repeat', palette:'oat', font:'noto-serif', bodyFont:'noto-sans', weight:1.19 },
 ]);
 export const studioSystem = id => studioSystems.find(system=>system.id===id);
+export const systemsForTemplate = id => studioSystems.filter(system=>!system.template||system.template===id);
 export const demoLogo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 13"><path d="M1 12 10 2l9 10h-4l-5-6-5 6zM17 12 25 3l8 9h-4l-4-5-4 5zM35 2h5v5h-5z"/></svg>';
 
 const coffee = ['abc-quad','abc-center','abc-stabilo'];
@@ -14,6 +16,8 @@ const cups = ['label-cone','cup-artwork'];
 const gifts = ['rigid-base-and-lid','gost-33781-b-II-2','carton-belly-band','paperbag-gusset','hang-tag','envelope-side','abc-lid'];
 
 export function studioExample(id) {
+  if (id==='gost-9142-a') return {system:'contour',preset:'cover-contour',style:'ember',
+    content:{title:'Чай листовой',description:'Транспортный короб',sku:'0042',barcode:'4601234567893'}};
   if (id.startsWith('gost-9142-a')) return {system:'warehouse',preset:'info',style:'store',
     content:{title:'Чай листовой',description:'Транспортный короб',sku:'0042',barcode:'4601234567893'}};
   if (coffee.includes(id)) return {system:'gift',preset:'repeat',style:'oat',mark:id==='abc-quad',
@@ -76,6 +80,48 @@ export function warehouseRibbon(zones,top,height,style) {
     {commands:[['M',left,top],['L',left+width,top],['L',left+width,top+height],['L',left,top+height],['Z']],color:style.ink},
     {commands:curves,color:style.accent},
   ];
+}
+
+
+const outline = coordinates => [['M',...coordinates[0]],...coordinates.slice(1).map(point=>['L',...point]),['Z']];
+const box = (x,y,w,h) => rect('art',x,y,w,h).commands;
+
+function angularRings(cx,cy,rx,ry) {
+  const shape=[[-.42,-1],[.42,-1],[1,-.42],[1,.42],[.42,1],[-.42,1],[-1,.42],[-1,-.42]];
+  return [1,.81,.65,.46,.29].flatMap(factor=>outline(shape.map(([x,y])=>[cx+x*rx*factor,cy+y*ry*factor])));
+}
+
+export function warehouseContour(zones,style,wallClip) {
+  const walls=zones.filter(zone=>zone.key!=='lid');
+  if (walls.length!==4 || !wallClip?.length) return null;
+  const [front,right,back,left]=walls;
+  const top=front.y+front.h*.07, height=front.h*.86;
+  const width=left.x+left.w-front.x;
+  const rooms=new Map();
+  const art=[{color:style.accent,commands:box(front.x,top,width,height),clip:wallClip}];
+
+  // Bands share one coordinate system across the right corner and the back wall.
+  const stripX=right.x, stripRight=left.x;
+  const stripClip=box(stripX,top,stripRight-stripX,height);
+  const stripes=[], run=height*.75, step=height*.225, stroke=step*.52;
+  for (let x=stripX-run;x<stripRight;x+=step) {
+    stripes.push(...outline([[x,top+height],[x+stroke,top+height],[x+run+stroke,top],[x+run,top]]));
+  }
+  art.push({color:style.ink,commands:stripes,clip:stripClip});
+
+  for (const [zone,ratio,radius] of [[front,.735,.225],[left,.55,.365]]) {
+    art.push({color:style.ink,evenOdd:true,
+      commands:angularRings(zone.x+zone.w*.5,top+height*ratio,zone.w*.4,height*radius),clip:wallClip});
+  }
+
+  for (const [zone,plateX,plateY,plateW,plateH] of [[front,.07,.07,.86,.40],[back,.11,.11,.64,.34]]) {
+    const x=zone.w*plateX, y=top-zone.y+height*plateY, w=zone.w*plateW, h=height*plateH;
+    const inset=Math.max(zone.inset,Math.min(w,h)*.07);
+    if (w-2*inset<20 || h-2*inset<14) continue;
+    rooms.set(zone,{x:x+inset,y:y+inset,w:w-2*inset,h:h-2*inset});
+    art.push({color:style.paper,commands:box(zone.x+x,zone.y+y,w,h),clip:wallClip});
+  }
+  return {rooms,art};
 }
 
 // The repeat has the same phase at connected corners. Unprinted gaps don't consume graphic width.

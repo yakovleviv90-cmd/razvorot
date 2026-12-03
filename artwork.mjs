@@ -9,7 +9,7 @@ import { cleanPrintColor, colorForExport, defaultPrintColor, outputInk, resolveP
 import { QrCode, QrSegment } from './artwork-qr.mjs';
 import { styles } from './artwork-palettes.mjs';
 import { panelDirection, panelPresets } from './artwork-panel-directions.mjs';
-import { assignProductFields, demoLogo, fieldInPreset, studioExample, studioPattern, studioSystem, warehouseRibbon } from './artwork-studio.mjs';
+import { assignProductFields, demoLogo, fieldInPreset, studioExample, studioPattern, studioSystem, systemsForTemplate, warehouseContour, warehouseRibbon } from './artwork-studio.mjs';
 
 export const artworkVersion = 1;
 const generatedByGeometry = new WeakMap();
@@ -35,7 +35,8 @@ function composedPresets(id) {
   if (warehouse(id)) {
     const name = id.endsWith('2.4') ? 'Название на стенках' : 'Название на двух сторонах';
     const variants = [{ id: 'repeat', name }, { id: 'info', name: 'Название и складская отметка' }];
-    if (id === 'gost-9142-a') variants.push({ id:'warehouse-form', name:'Бланк и складской код' },
+    if (id === 'gost-9142-a') variants.push({ id:'cover-contour', name:'Контур и диагональ' },
+      { id:'warehouse-form', name:'Бланк и складской код' },
       { id:'cover-type', name:'Крупное название' }, { id:'cover-wrap', name:'Рисунок через сгиб' },
       { id:'cover-band', name:'Полоса вокруг короба' });
     return variants;
@@ -106,7 +107,7 @@ export function validateArtwork(value, id) {
     if (isPanel(value.placements?.[key])) clean.placements[key]=value.placements[key];
   }
   clean.style = styles.some(style => style.id === value.style) ? value.style : clean.style;
-  if (studioSystem(value.studio)||id==='partition-grid'&&value.studio==='internal') clean.studio=value.studio;
+  if (systemsForTemplate(id).some(system=>system.id===value.studio)||id==='partition-grid'&&value.studio==='internal') clean.studio=value.studio;
   if (value.font && !googleFonts.some(item => item.id === value.font)) throw new Error('Шрифт сохранённого проекта отсутствует в каталоге.');
   clean.font = value.font || clean.font;
   if (value.bodyFont && !googleFonts.some(item=>item.id===value.bodyFont)) throw new Error('Шрифт основного текста отсутствует в каталоге.');
@@ -503,7 +504,9 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
   const style={...palette,headline:palette.headline*(system?.weight??1),
     ...Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,outputInk(color,config)]))};
   const side=zones.find(z=>z.key==='side'), back=zones.find(z=>z.key==='back');
-  const specialized=surfaceDirection(settings.preset,zones,style,{id,values,geometry,clip:targets[0]?.clip});
+  const contour=id==='gost-9142-a'&&settings.preset==='cover-contour';
+  const specialized=contour ? warehouseContour(zones,style,targets[0]?.clip)
+    : surfaceDirection(settings.preset,zones,style,{id,values,geometry,clip:targets[0]?.clip});
   const direction=specialized??directionPlan(settings.preset,zones,style,{...settings,color:style.accent});
   const info=(direction ? back : warehouse(id) ? side ?? back : back ?? side) ?? front;
   const blank=settings.preset==='blank', codedForm=settings.preset==='warehouse-form';
@@ -663,7 +666,7 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
         const typography=room.band ? {...style,ink:style.paper} : style;
         const placedItems=blockContent(data,room.relaxed?panelLogos:compactLogos,w,h,typography,center||room.band,manual&&showInfo,settings.barcodeType,
           form&&showInfo,fonts,settings.rotations??{},{ cover:!!direction&&z===front, wrap:settings.preset==='cover-wrap'&&z===front,
-            back:!!direction&&z===back, surface:!!specialized&&z===front,
+            back:!!direction&&z===back, surface:!!specialized&&!contour&&z===front,
             dominant:z===front&&(!!room.band||system?.id==='gift'&&motifOnZone),
             scale:(z===front?settings.titleScale:1)*(room.scale??1), studio:!!system, print:config.mode==='print' });
         if (room.relaxed) relaxed.add(z);

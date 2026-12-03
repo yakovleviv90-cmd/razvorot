@@ -16,7 +16,7 @@ function input(name,type,value) {
   return Object.assign(document.createElement('input'),{name,type,value});
 }
 
-export function setupColorEditor({get,palette,update,notify,download}) {
+export function setupColorEditor({get,palette,update,notify,download,allowProfileFiles=true}) {
   const purpose=$('color-mode'), designRole=$('color-design-role'), techRole=$('color-technical-role');
   const condition=$('color-condition'), source=$('color-profile-file');
   let rolesKey='';
@@ -154,8 +154,14 @@ export function setupColorEditor({get,palette,update,notify,download}) {
     condition.value=config.condition;
   }
 
+  if (!allowProfileFiles) {
+    source.disabled=true;
+    source.closest('label').hidden=true;
+    $('color-profile-name').closest('.color-profile-status').hidden=true;
+  }
   source.addEventListener('change',async event=>{
-    const file=event.target.files[0],state=get();
+    if (!allowProfileFiles) {source.value='';return;}
+    const file=source.files[0],state=get();
     event.target.value='';
     if (!file) return;
     try {
@@ -211,8 +217,10 @@ export function setupColorEditor({get,palette,update,notify,download}) {
     update();
   });
 
-  const profileFile=$('color-preset-file');
-  $('color-preset-open').addEventListener('click',()=>profileFile.click());
+  const profileFile=$('color-preset-file'),openProfile=$('color-preset-open');
+  profileFile.disabled=openProfile.disabled=!allowProfileFiles;
+  openProfile.hidden=!allowProfileFiles;
+  openProfile.addEventListener('click',()=>{if (allowProfileFiles) profileFile.click();});
   $('color-preset-save').addEventListener('click',()=>{
     const preset=cleanPrintColor(get().printColor);
     const text=JSON.stringify({kind:'razvorot-print-color',version:1,settings:preset},null,2);
@@ -220,7 +228,8 @@ export function setupColorEditor({get,palette,update,notify,download}) {
     notify('Настройки печати скачаны.');
   });
   profileFile.addEventListener('change',async event=>{
-    const file=event.target.files[0],state=get();
+    if (!allowProfileFiles) {profileFile.value='';return;}
+    const file=profileFile.files[0],state=get();
     event.target.value='';
     if (!file) return;
     try {

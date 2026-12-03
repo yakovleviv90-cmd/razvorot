@@ -61,7 +61,9 @@ export function setupLocalProjectUi(editor, notify, {demoOnly=false}={}) {
   bar.className='active-project-bar';
   bar.hidden=true;
   bar.innerHTML='<div><strong></strong><output aria-live="polite"></output></div><label>Товарная позиция<select id="active-project-product"></select></label>';
-  document.querySelector('main').before(bar);
+  const workspaceStatus=$('workspace-project-status');
+  if (workspaceStatus) workspaceStatus.append(bar);
+  else document.querySelector('main').before(bar);
   const product=bar.querySelector('select');
   const status=bar.querySelector('output');
   const coordinator=setupLocalProjectSession(editor,state=>{
