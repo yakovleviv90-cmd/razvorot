@@ -35,7 +35,7 @@ void main() {
   float mask=gl_FrontFacing ? art.a*hasArtwork*vPrintable : 0.0;
   vec3 color=mix(vFilm,art.rgb,mask);
   vec3 facing=normalize(vNormal)*(gl_FrontFacing ? 1.0 : -1.0);
-  float light=0.88+0.12*max(0.0,dot(facing,vec3(-0.31,0.65,0.69)));
+  float light=0.79+0.21*max(0.0,dot(facing,vec3(-0.38,0.66,0.65)));
   gl_FragColor=vec4(color*light,vOpacity);
   #include <colorspace_fragment>
 }

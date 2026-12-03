@@ -9,6 +9,7 @@ import { cleanPrintColor, colorForExport, defaultPrintColor, outputInk, resolveP
 import { QrCode, QrSegment } from './artwork-qr.mjs';
 import { styles } from './artwork-palettes.mjs';
 import { panelDirection, panelPresets } from './artwork-panel-directions.mjs';
+import { assignProductFields, demoLogo, fieldInPreset, studioExample, studioPattern, studioSystem, warehouseRibbon } from './artwork-studio.mjs';
 
 export const artworkVersion = 1;
 const generatedByGeometry = new WeakMap();
@@ -16,6 +17,7 @@ export { styles };
 
 export const fields = [
   ['title','Название продукта',140], ['description','Короткое описание',260], ['details','Реквизиты и технический текст',680],
+  ['manufacturer','Производитель',150], ['sku','Артикул',60],
   ['barcode','Цифры штрихкода',13], ['qr','Содержимое QR',330],
   ['batch','Партия',50], ['quantity','Количество',50],
 ];
@@ -48,11 +50,41 @@ function composedPresets(id) {
 export function defaultArtwork() {
   return {
     preset: 'info', style: 'plain', font: defaultFontId, bodyFont:'', showTech: true, barcodeType: 'ean13', manual: false,
+    studio:'', demoFields:{},
     content: Object.fromEntries(fields.map(([key]) => [key, ''])),
     enabled: Object.fromEntries(fields.map(([key]) => [key, true])),
     rotations: Object.fromEntries([...fields.map(([key]) => key),'blank'].map(key => [key,0])),
     logos: [], placements:{}, graphics: [], graphicTarget:'', titleScale:1, printColor:defaultPrintColor(), pattern: 'none', scale: 1, density: 1, rotation: 0, seed: 1, complexity: .7, color: '',
   };
+}
+
+export function applyArtworkFields(state,mapped,{demo=false,barcodeType}={}) {
+  assignProductFields(state,fields,mapped,{demo});
+  if (Object.hasOwn(mapped,'barcode')&&typeof mapped.barcode==='string'&&['ean8','ean13'].includes(barcodeType)) {
+    state.barcodeType=barcodeType;
+  }
+  return state;
+}
+
+export function demoArtwork(id) {
+  const example=studioExample(id),state=defaultArtwork();
+  state.studio=example.system;
+  state.preset=example.preset;
+  state.style=example.style;
+  state.showTech=false;
+  applyArtworkFields(state,example.content,{demo:true});
+  if (example.mark) state.logos.push({name:'Учебный знак',xml:demoLogo,turn:0,on:true,demo:true});
+  return state;
+}
+
+export function demoArtworkIssues(id,state) {
+  if (!state) return [];
+  const labels=fields.filter(([key])=>fieldInPreset(id,state.preset,key)&&state.enabled[key]&&
+    state.demoFields?.[key]&&state.content[key]?.trim()).map(([,label])=>label);
+  if (!['blank','warehouse-form'].includes(state.preset)&&id!=='partition-grid') {
+    for (const asset of [...state.logos,...state.graphics]) if (asset.on&&asset.demo) labels.push(asset.name);
+  }
+  return labels.length ? ['Учебные данные в печати: '+labels.join(', ')+'. Замени их своими или выключи печать этих элементов.'] : [];
 }
 
 function bounded(value, fallback, min, max) {
@@ -69,10 +101,12 @@ export function validateArtwork(value, id) {
   for (const [key] of fields) {
     if (typeof value.content?.[key] === 'string') clean.content[key] = value.content[key];
     clean.enabled[key] = value.enabled?.[key] !== false;
+    if (value.demoFields?.[key]===true) clean.demoFields[key]=true;
     clean.rotations[key] = quarterTurn(value.rotations?.[key]);
     if (isPanel(value.placements?.[key])) clean.placements[key]=value.placements[key];
   }
   clean.style = styles.some(style => style.id === value.style) ? value.style : clean.style;
+  if (studioSystem(value.studio)||id==='partition-grid'&&value.studio==='internal') clean.studio=value.studio;
   if (value.font && !googleFonts.some(item => item.id === value.font)) throw new Error('Шрифт сохранённого проекта отсутствует в каталоге.');
   clean.font = value.font || clean.font;
   if (value.bodyFont && !googleFonts.some(item=>item.id===value.bodyFont)) throw new Error('Шрифт основного текста отсутствует в каталоге.');
@@ -94,7 +128,7 @@ export function validateArtwork(value, id) {
   clean.complexity = bounded(value.complexity, .7, 0, 1);
   if (Array.isArray(value.logos)) clean.logos = value.logos.slice(0, 3).map(logo => {
     if (typeof logo?.xml !== 'string' || logo.xml.length > 200000) throw new RangeError('Логотип в проекте повреждён или слишком велик.');
-    return { name: typeof logo.name === 'string' ? logo.name.slice(0, 120) : 'Логотип', xml: logo.xml, on: logo.on !== false, turn:quarterTurn(logo.turn), ...(isPanel(logo.target)?{target:logo.target}:{}) };
+    return { name: typeof logo.name === 'string' ? logo.name.slice(0, 120) : 'Логотип', xml: logo.xml, on: logo.on !== false, turn:quarterTurn(logo.turn), ...(logo.demo===true?{demo:true}:{}), ...(isPanel(logo.target)?{target:logo.target}:{}) };
   });
   if (Array.isArray(value.graphics)) clean.graphics = value.graphics.slice(0, 3).map(graphic => {
     if (typeof graphic?.xml !== 'string' || graphic.xml.length > 200000) throw new RangeError('Графика в проекте повреждена или слишком велика.');
@@ -102,7 +136,7 @@ export function validateArtwork(value, id) {
       on:graphic.on !== false, target:graphicTargetId(graphic.target,'all'), fit:graphic.fit === 'cover' ? 'cover' : 'contain',
       use:graphic.use === 'layout' ? 'layout' : 'art', turn:quarterTurn(graphic.turn),
       scale:bounded(graphic.scale,1,.6,2.5), x:bounded(graphic.x,0,-100,100), y:bounded(graphic.y,0,-100,100),
-      bleed:graphic.bleed===true,
+      bleed:graphic.bleed===true, ...(graphic.demo===true?{demo:true}:{}),
       colorMode:['ink','accent','paper'].includes(graphic.colorMode)?graphic.colorMode:'source',
       colorMap:Object.fromEntries(Object.entries(graphic.colorMap??{}).slice(0,12)
         .filter(([hex,key])=>/^#[\da-f]{6}$/.test(hex)&&['ink','accent','paper'].includes(key))) };
@@ -356,16 +390,19 @@ function blockContent(content, logos, width, height, style, center, manual, barc
     items.push(rotateBlock({w:blockWidth,h:blockHeight,draw:()=>block.length ? [fill(style.ink,block)] : []},turn));
   };
   const size=heading.surface ? Math.min(18,width*.15,height*.28) : heading.wrap ? Math.min(19,width*.14,height*.29) : heading.cover ? Math.min(32,width*.21,height*.34)
-    : heading.back ? Math.min(10,width*.12,height*.18) : Math.min(28,width*.13,height*.18);
+    : heading.back ? Math.min(10,width*.12,height*.18) : heading.dominant ? Math.min(37,width*.30,height*.43)
+    : Math.min(28,width*.13,height*.18);
   let titleSize=size*style.headline*(heading.scale??1);
-  if ((heading.cover||heading.back) && content.title) {
+  if ((heading.cover||heading.back||heading.dominant) && content.title) {
     const longest=Math.max(...content.title.split(/\s+/).map(word=>textWidth(word,1,700,fonts)));
     const line=turns.title%180 ? height : width;
     titleSize=Math.min(titleSize,line/longest*.96);
   }
-  addText(content.title,700,Math.max(3.2,titleSize),'title');
+  addText(content.title,700,Math.max(heading.studio ? 4.2 : 3.2,titleSize),'title');
   addText(content.description,400, Math.max(2.9, Math.min(heading.cover ? 6.4 : 5.5,width*(heading.cover?.046:.035))),'description');
   addText(content.details,400,heading.back ? Math.max(3.1,Math.min(5.2,width*.057)) : 3.1,'details');
+  if (content.manufacturer) addText(content.manufacturer,400,3.1,'manufacturer');
+  if (content.sku) addText('Арт. '+content.sku,400,3.1,'sku');
   const writeIn = [['batch','Партия'],['quantity','Количество']];
   if (blank) writeIn.unshift(['title','Наименование']);
   for (const [key,label] of writeIn) {
@@ -438,6 +475,22 @@ function generatedGraphic(geometry, clip, graphic, settings) {
 }
 
 export function composeArtwork(id, values, geometry, settings, parsedLogos = [], fonts = defaultFont, parsedGraphics = []) {
+  if (id==='partition-grid'&&settings.studio==='internal') {
+    const {l,h}=values, gap=Math.min(6,h*.1), size=3.8;
+    const label=settings.enabled.title ? settings.content.title.trim() : '';
+    const issues=[];
+    let artwork=[];
+    const zone={key:'front',name:'Цельная часть первой планки',x:gap,y:h/2+gap,w:l-2*gap,h:h/2-2*gap,
+      width:l-2*gap,height:h/2-2*gap,inset:0,turn:0,holes:[]};
+    if (label) {
+      try {
+        if (textWidth(label,size,700,fonts)>zone.w||zone.h<size*1.25) throw new Error('Сократи служебную надпись или увеличь высоту перегородки.');
+        artwork=[fill('#161616',outlineText(label,zone.x,zone.y+size,size,700,fonts))];
+      } catch (reason) { issues.push(reason.message); }
+    }
+    return {artwork,zones:[zone],targets:[],issues,issueZones:[],demoIssues:demoArtworkIssues(id,settings),
+      ...colorForExport(settings.printColor??defaultPrintColor(),artwork,geometry.paths)};
+  }
   const zones=printZones(id,values,geometry);
   const targets=graphicTargets(id,zones,geometry,values);
   const front=zones.find(z=>z.key==='front');
@@ -446,7 +499,9 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
   const palette=styles.find(style=>style.id===settings.style) ?? styles[0];
   const config=settings.printColor??defaultPrintColor();
   const colors=resolvePalette(config,palette,settings.color);
-  const style={...palette,...Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,outputInk(color,config)]))};
+  const system=studioSystem(settings.studio);
+  const style={...palette,headline:palette.headline*(system?.weight??1),
+    ...Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,outputInk(color,config)]))};
   const side=zones.find(z=>z.key==='side'), back=zones.find(z=>z.key==='back');
   const specialized=surfaceDirection(settings.preset,zones,style,{id,values,geometry,clip:targets[0]?.clip});
   const direction=specialized??directionPlan(settings.preset,zones,style,{...settings,color:style.accent});
@@ -457,7 +512,7 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
   const coverage=graphic==='none' ? undefined :
     targets.find(target=>target.id===settings.graphicTarget)??(direction?targets[0]:undefined);
   const panelPreset=panelPresets.some(({id})=>id===settings.preset);
-  const issues=[], issueZones=[], warnings=[], warningZones=[], backgrounds=[], generated=[], decorations=[], pasted=[], print=[], replace=new Set();
+  const issues=[], issueZones=[], warnings=[], warningZones=[], backgrounds=[], generated=[], decorations=[], pasted=[], print=[], replace=new Set(), artUnderlay=new Set();
   const activeGraphics=form ? [] : parsedGraphics.filter(item=>item.on);
   for (const item of activeGraphics) {
     let target=targets.find(target=>target.id===item.target);
@@ -479,7 +534,7 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     if (item.use==='layout') {
       pasted.push(fill(style.paper,target.clip));
       for (const zone of target.zones) replace.add(zone);
-    }
+    } else for (const zone of target.zones) artUnderlay.add(zone);
     pasted.push(...placed);
   }
 
@@ -491,9 +546,12 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     const commands=generatedGraphic(geometry,clip,graphic,settings);
     if (commands.length) generated.push(fill(style.accent,commands,clip,true));
   }
-  if (coverage) drawGraphic(coverage.clip);
+  if (coverage&&!activeGraphics.length) drawGraphic(coverage.clip);
+  const motif=!form&&!direction&&graphic==='none'&&system?.id==='gift'&&!activeGraphics.length
+    ? studioPattern(id,zones,style) : [];
+  const relaxed=new Set();
 
-  const allowed=key=>!blank && (!codedForm||['barcode','qr'].includes(key)) && (warehouse(id)||!['batch','quantity'].includes(key));
+  const allowed=key=>fieldInPreset(id,settings.preset,key);
   const content=Object.fromEntries(fields.filter(([key])=>allowed(key)).map(([key])=>
     [key, !settings.enabled[key] || !settings.content[key].trim() ? '' :
       key==='qr' ? settings.content[key] : settings.content[key].normalize('NFC').trim()]));
@@ -537,48 +595,84 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     }
     const hasContent=Object.values(data).some(Boolean)||panelLogos.length||(showInfo&&manual);
     const clip=designSurface(z);
-    const panelGraphic=!coverage&&graphic!=='none'&&(z.key!=='lid'||hasContent);
+    const panelGraphic=!coverage&&!activeGraphics.length&&graphic!=='none'&&(z.key!=='lid'||hasContent);
     if (clip.length && !coverage?.zones.includes(z) && (hasContent||panelGraphic)) {
       if (!wantsBackground) backgrounds.push(fill(style.paper,clip));
       if (panelGraphic) drawGraphic(clip);
     }
     if (!hasContent&&(!panelPreset||z!==front)) continue;
     let rooms = available(z,z.inset,z.holeMargin??2);
+    const plainRooms=rooms;
+    const motifOnZone=motif.some(item=>item.zone===z);
+    if (motifOnZone&&hasContent&&!showInfo) rooms=rooms.map(room=>({...room,h:Math.min(room.h,z.height*.50-room.y)}))
+      .filter(room=>room.h>=10);
     if (direction?.rooms.has(z) || (specialized&&(z===front||z===back))) {
       const room=direction.rooms.get(z);
       rooms = room&&room.w>0&&room.h>0 ? [room] : [];
     }
     if (id==='abc-doy-window' && face) rooms=rooms.filter(room=>z.y+room.y+room.h<=values.windowY);
     const panelLayout=panelPreset && z===front && rooms[0] && panelDirection(settings.preset,rooms[0],style);
+    let compactLogos=panelLogos;
     if (panelLayout) {
       const safe=backgroundSurface(z), logoRoom=panelLayout.logoRoom;
       if (logoRoom&&panelLogos.length) {
         try {
-          const symbol=logoBlock(panelLogos.shift(),logoRoom.w,logoRoom.h,style.ink,
+          const symbol=logoBlock(panelLogos[0],logoRoom.w,logoRoom.h,style.ink,
             {widthRatio:.86,heightRatio:.82,sourceLimit:90});
           const x=logoRoom.x+(logoRoom.w-symbol.w)/2, y=logoRoom.y+(logoRoom.h-symbol.h)/2;
-          decorations.push(...symbol.draw().map(item=>({...item,
-            commands:mapCommands(item.commands,(u,v)=>toWorld(z,x+u,y+v)),clip:safe})));
+          compactLogos=panelLogos.slice(1);
+          decorations.push(...symbol.draw().map(item=>({zone:z,item:{...item,
+            commands:mapCommands(item.commands,(u,v)=>toWorld(z,x+u,y+v)),clip:safe}})));
         } catch (reason) { report(z,reason.message); }
-      } else {
-        decorations.push(...panelLayout.art.map(item=>fill(item.color,mapCommands(item.commands,(x,y)=>toWorld(z,x,y)),safe,item.evenOdd)));
+      } else if (!system||(!artUnderlay.has(z)&&graphic==='none')||settings.preset==='framed') {
+        decorations.push(...panelLayout.art.map(item=>({zone:z,item:fill(item.color,mapCommands(item.commands,(x,y)=>toWorld(z,x,y)),safe,item.evenOdd)})));
       }
       rooms=[panelLayout.room];
     }
     if (!hasContent) continue;
+    const warehouseBand=system?.id==='warehouse'&&z===front&&settings.preset==='info'&&!direction
+      &&graphic==='none'&&!activeGraphics.length&&colors.paper.kind!=='none'&&data.title&&rooms[0];
+    if (warehouseBand) {
+      const room=rooms[0], left=room.x+room.w*.075, top=room.y+room.h*.16;
+      const bandHeight=room.h*.61, inner=room.h*.05;
+      const wrap=id==='gost-9142-a';
+      if (wrap) {
+        const wallClip=targets[0].clip;
+        decorations.push(...warehouseRibbon(zones,z.y+top,bandHeight,style)
+          .map(({color,commands})=>({zone:z,item:fill(color,commands,wallClip)})));
+      } else {
+        decorations.push({zone:z,item:fill(style.ink,
+          mapCommands(polygonRect(room.x,top,room.w,bandHeight),(x,y)=>toWorld(z,x,y)),clip)});
+      }
+      rooms=[{x:left,y:top+inner,w:room.w*.85,h:bandHeight*(wrap ? .73 : 1)-2*inner,band:true}];
+    }
+    if (system&&data.title&&id!=='abc-doy-window'&&(warehouseBand||motifOnZone||panelLayout||direction)&&plainRooms[0]) {
+      rooms=[...rooms,{...plainRooms[0],relaxed:true}];
+    }
     let error = new Error('В печатной зоне мало места. Измени размеры или положение окна.');
     let placed=false;
-    for (const room of rooms) {
-      const underGraphic=panelGraphic||coverage?.zones.includes(z);
+    for (const room of rooms.flatMap(room=>system&&data.title&&!form
+      ? [1,.86,.73].map(scale=>({...room,scale})) : [room])) {
+      const underGraphic=panelGraphic||coverage&&!activeGraphics.length&&coverage.zones.includes(z)
+        ||system&&artUnderlay.has(z)||motifOnZone&&showInfo&&!room.relaxed;
       const pad=underGraphic ? Math.min(3,room.w*.06,room.h*.06) : 0;
       try {
         const centeredWrap=z===front && ['cup-artwork','label-cone','label-cylinder','bottle-wrap','jar-wrap'].includes(id);
         const center=!form && (centeredWrap||(!direction&&((!panelPreset&&settings.preset!=='info')||repeat||z===front&&panelPreset)));
         const w=room.w-2*pad, h=room.h-2*pad;
-        const placedItems=blockContent(data,panelLogos,w,h,style,center,manual&&showInfo,settings.barcodeType,
+        const typography=room.band ? {...style,ink:style.paper} : style;
+        const placedItems=blockContent(data,room.relaxed?panelLogos:compactLogos,w,h,typography,center||room.band,manual&&showInfo,settings.barcodeType,
           form&&showInfo,fonts,settings.rotations??{},{ cover:!!direction&&z===front, wrap:settings.preset==='cover-wrap'&&z===front,
-            back:!!direction&&z===back, surface:!!specialized&&z===front, scale:z===front?settings.titleScale:1, print:config.mode==='print' });
-        if (pad) print.push(fill(style.paper,mapCommands(polygonRect(room.x,room.y,room.w,room.h),(x,y)=>toWorld(z,x,y))));
+            back:!!direction&&z===back, surface:!!specialized&&z===front,
+            dominant:z===front&&(!!room.band||system?.id==='gift'&&motifOnZone),
+            scale:(z===front?settings.titleScale:1)*(room.scale??1), studio:!!system, print:config.mode==='print' });
+        if (room.relaxed) relaxed.add(z);
+        if (pad&&!system) print.push(fill(style.paper,mapCommands(polygonRect(room.x,room.y,room.w,room.h),(x,y)=>toWorld(z,x,y))));
+        if (pad&&system) for (const item of placedItems) {
+          const extent=bounds([item]);
+          const frame=polygonRect(room.x+extent.left,room.y+extent.top,extent.width+2*pad,extent.height+2*pad);
+          print.push(fill(style.paper,mapCommands(frame,(x,y)=>toWorld(z,x,y))));
+        }
         print.push(...placedItems.map(item=>({...item,commands:mapCommands(item.commands,(x,y)=>toWorld(z,x+room.x+pad,y+room.y+pad))})));
         placed=true;
         break;
@@ -586,11 +680,15 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     }
     if (!placed) report(z,error.message);
   }
-  const authored=(graphic==='none'||settings.preset==='cover-type'||settings.preset==='cover-band' ? direction?.art??[] : [])
+  const authored=(!activeGraphics.length&&!relaxed.size&&(graphic==='none'||settings.preset==='cover-type') ? direction?.art??[] : [])
     .map(item=>fill(item.color,item.commands,item.clip,item.evenOdd));
-  const artwork=[...backgrounds,...generated,...authored,...decorations,...pasted,...print].filter(item=>item.paint?.kind!=='none');
+  authored.push(...motif.filter(item=>item.commands.length&&!relaxed.has(item.zone))
+    .map(item=>fill(item.color,item.commands,designSurface(item.zone,0))));
+  const artwork=[...backgrounds,...generated,...authored,...decorations.filter(({zone})=>!relaxed.has(zone)).map(({item})=>item),
+    ...pasted,...print].filter(item=>item.paint?.kind!=='none');
   if (colors.paper.kind==='none'&&(content.barcode||content.qr)&&config.mode==='print'&&colors.codePaper.kind!=='spot') {
     warnings.push('На прозрачном фоне проверь подложку для кодов. Если нужны белила, назначь отдельную плашку в поле «Подложка кодов».');
   }
-  return { artwork, zones, targets, issues, issueZones, warnings:[...new Set(warnings)], warningZones, ...colorForExport(config,artwork,geometry.paths) };
+  return { artwork, zones, targets, issues, issueZones, warnings:[...new Set(warnings)], warningZones,
+    demoIssues:demoArtworkIssues(id,settings), ...colorForExport(config,artwork,geometry.paths) };
 }

@@ -8,6 +8,7 @@ import { setupAssembly } from './assembly-view.mjs';
 import { withMeasurements } from './export-dimensions.mjs';
 import { paintArtwork, setupArtworkEditor } from './artwork-ui.mjs';
 import { printColorIssues } from './print-color.mjs';
+import { setupLocalProjectUi } from './local-project-ui.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -17,6 +18,7 @@ const annotationsKey = 'razvorot.preview-annotations.v1';
 const drawingsKey = 'razvorot.supplier-drawings.v1';
 // Project sites on GitHub Pages share storage with other projects of the account.
 const useDeviceStorage = !location.hostname.endsWith('.github.io');
+const useLocalProjects = ['127.0.0.1','localhost','[::1]'].includes(location.hostname) && window.top===window && !window.opener;
 const ownFamily = 'Мои чертежи';
 const fmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const normalise = str => str.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[–—‑]/g, '-').trim();
@@ -25,8 +27,8 @@ const searchCode = str => normalise(str).replace(/[\s.:-]/g, '');
 let active = defaultTemplate, values = defaultValues(active), current;
 let subject, ownDrawingsOnly = false, pendingDeletion;
 let scale = 1, feedbackTimer, importSession, lastPreview, lastPreviewValues;
-let showAnnotations = readStorage(annotationsKey, true) !== false;
-let lastCalculated;
+let showAnnotations = readStorage(annotationsKey, null);
+let lastCalculated, localProjects;
 let saved = readStorage(presetsKey, []);
 const cachedDrawings = new WeakMap();
 const workingSizes = new Map();
@@ -230,8 +232,9 @@ function draw(geometry) {
   const showTechnical = geometry.showTech !== false;
   const annotationToggle = $('preview-annotations');
   annotationToggle.disabled = !showTechnical && !geometry.warningZones?.length;
-  annotationToggle.setAttribute('aria-pressed', String(!annotationToggle.disabled && showAnnotations));
-  root.toggleAttribute('data-hide-annotations', !showAnnotations);
+  const showLabels=showAnnotations??$('workspace').dataset.mode!=='artwork';
+  annotationToggle.setAttribute('aria-pressed', String(!annotationToggle.disabled && showLabels));
+  root.toggleAttribute('data-hide-annotations', !showLabels);
   $('drawing-plane').toggleAttribute('data-art-only', !showTechnical);
   $('drawing-plane').toggleAttribute('data-art-focus', !!zone && !showTechnical);
   if (geometry.artwork?.length) {
@@ -344,9 +347,18 @@ function exportPrintIssues(plan) {
   return printColorIssues(current?.printColor,plan.isDesign ? current?.artwork??[] : [],plan.chosen);
 }
 
+function exportDemoIssues(plan) {
+  return plan.isDesign && current ? current.demoIssues??artworkEditor.demoIssues?.()??[] : [];
+}
+
 function renderExportContents() {
   const plan=exportParts(),geometry=exportGeometry(plan),layerIds=new Set(geometry.paths.map(path=>path.role));
   const layers=plan.chosen.filter(role=>layerIds.has(role));
+  const demoNotice=$('export-demo-notice');
+  const demoIssues=exportDemoIssues(plan);
+  if (demoNotice) setDemoNotice(demoNotice.id,demoIssues.length
+    ? demoIssues.join(' ')+' Для выгрузки чистого чертежа сними «Оформление».'
+    : '');
   const labels=layers.map(role=>geometry.printColor?.technical?.[role]?.label||roles[role].title);
   if (geometry.artwork?.length) labels.unshift('Оформление');
   else if (plan.isDesign&&labels.length) labels.unshift('Пустой слой для дизайна');
@@ -376,7 +388,9 @@ function renderExportContents() {
 
 function enableDownloads() {
   const plan=exportParts();
-  const enabled=current && (!plan.isDesign||!current.issues?.length) &&
+  const demos=exportDemoIssues(plan);
+  $('demo-status').hidden=!(current?.demoIssues?.length);
+  const enabled=current && !demos.length && (!plan.isDesign||!current.issues?.length) &&
     ((plan.isDesign && current.artwork?.length)||plan.chosen.includes('dimension')||
       current.paths.some(path=>plan.chosen.includes(path.role)));
   $('include-guides').disabled=!plan.hasStructure;
@@ -444,6 +458,7 @@ function render() {
   }
   if (current || !lastPreview) foldViewer.update(active, { ...values }, current);
   enableDownloads();
+  localProjects?.capture();
 }
 
 function download(data, type, filename) {
@@ -456,7 +471,7 @@ function download(data, type, filename) {
 
 function downloadGeometry(format) {
   const plan=exportParts();
-  if (!current || (plan.isDesign&&current.issues?.length) || (format==='pdf'&&exportPrintIssues(plan).length)) return;
+  if (!current || exportDemoIssues(plan).length || (plan.isDesign&&current.issues?.length) || (format==='pdf'&&exportPrintIssues(plan).length)) return;
   const {chosen}=plan,geometry=exportGeometry(plan);
   const name = active.isSupplier ? active.name.replace(/[\\/:*?"<>|]/g, '-') : active.id;
   const types = { svg: 'image/svg+xml', pdf: 'application/pdf' };
@@ -606,7 +621,7 @@ $('export-presets').addEventListener('click', () => download(JSON.stringify({ ve
 $('import-presets').addEventListener('click', () => $('presets-file').click());
 $('presets-file').addEventListener('change', async event => {
   const file = event.target.files[0]; event.target.value = '';
-  if (!file) return;
+  if (!file || !useLocalProjects) return;
   try {
     if (file.size > 200000) throw new RangeError('Файл настроек слишком большой.');
     const raw = await file.text();
@@ -667,7 +682,7 @@ $('supplier-file').addEventListener('change', async event => {
 });
 $('preview-annotations').addEventListener('click', () => {
   if (!lastPreview?.paths.length) return;
-  showAnnotations = !showAnnotations;
+  showAnnotations = $('preview-annotations').getAttribute('aria-pressed')!=='true';
   persist(annotationsKey, showAnnotations);
   $('preview-annotations').setAttribute('aria-pressed', String(showAnnotations));
   $('drawing-plane').querySelector('svg')?.toggleAttribute('data-hide-annotations', !showAnnotations);
@@ -710,9 +725,41 @@ function applyDraft(draft) {
 }
 
 const artworkEditor = setupArtworkEditor({ update:render, select, getValues:() => values,
-  getValidValues:()=>lastPreviewValues??defaultValues(active), applyDraft, download, notify });
+  getValidValues:()=>lastPreviewValues??defaultValues(active), applyDraft, download, notify,
+  allowProjectFile:useLocalProjects,
+  onOpenProjectFile:()=>localProjects?.detach() });
+function setupDemoNotice(id,place) {
+  const box=create('div','project-export-notice');
+  box.hidden=true;
+  const report=create('p');
+  report.id=id;
+  report.setAttribute('role','status');
+  const control=create('button','button button-outline','Выключить учебные данные');
+  control.type='button';
+  control.addEventListener('click',()=>{
+    artworkEditor.disableDemo?.();
+    $('export-layer-list').focus({preventScroll:true});
+  });
+  box.append(report,control);
+  place.before(box);
+}
+function setDemoNotice(id,description) {
+  const report=$(id);
+  if (!report) return;
+  report.textContent=description;
+  report.parentElement.hidden=!description;
+}
+setupDemoNotice('export-demo-notice',$('export-ink-list'));
+$('export-layer-list').tabIndex=-1;
+localProjects=setupLocalProjectUi(artworkEditor,notify,{demoOnly:!useLocalProjects});
+if (!useLocalProjects) {
+  $('open-artwork-project').hidden=true;
+  $('artwork-project-file').disabled=true;
+  $('import-presets').hidden=true;
+  $('presets-file').disabled=true;
+}
 if (!useDeviceStorage) {
-  text('privacy-note', 'Размеры и чертежи открыты до обновления или закрытия страницы. Для хранения скачай файлы.');
+  text('privacy-note', 'Учебные проекты, размеры и открытые чертежи доступны до обновления страницы. Свои таблицы и проекты открывай в локальной версии.');
   text('import-save-label', 'Добавить в мои чертежи на этой странице');
 }
 const subjectButtons=$('catalog-subject-buttons');

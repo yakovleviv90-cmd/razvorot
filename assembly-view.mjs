@@ -66,17 +66,21 @@ export function setupAssembly({onFlat}) {
   const zoomIn = $('fold-zoom-in'), zoomOut = $('fold-zoom-out'), fit = $('fold-fit');
   const zoomGroup = fit?.closest('.fold-zoom');
   const roundType = id => ['label-cylinder','label-cone','cup-artwork','bottle-wrap','jar-wrap'].includes(id);
-  const caption = id => roundType(id) ? 'Примерить 3D' : 'Собрать 3D';
+  const caption = id => roundType(id) ? 'Примерить 3D' : 'Посмотреть в 3D';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const camera = div('assembly-camera'), rig = div('assembly-rig');
+  const shadow = div('assembly-contact-shadow');
+  shadow.setAttribute('aria-hidden','true');
   const perspective = 1300;
   plane.tabIndex = 0;
   plane.setAttribute('aria-label','Объёмный просмотр упаковки. Стрелки поворачивают вид. Плюс и минус меняют масштаб. Ноль вписывает изделие.');
   camera.append(rig); plane.append(camera);
 
   let input, model, active=false, playing=false, timer=0, animation=0, step=0, position=0;
-  let yaw=-32, pitch=-18, zoom=1, angle='perspective', viewedId, pointer;
-  let entries=[], anchor=[0,0,0], envelope=[], sceneArt, sceneRevision=0;
+  let yaw=-32, pitch=-18, angle='perspective', viewedId, pointer;
+  let framing='trajectory';
+  const zooms={trajectory:1,result:1};
+  let entries=[], anchor=[0,0,0], envelope=[], resultEnvelope=[], sceneArt, sceneRevision=0;
   let mesh, meshPending=false, sceneToken=0;
   const last = () => model.steps.length - 1;
   const defaultAngles = () => roundType(input?.item.id) ? [-8,-12] : [-32,-18];
@@ -97,13 +101,21 @@ export function setupAssembly({onFlat}) {
   function showCamera() {
     if (!active||!entries.length) return;
     const rotation=new DOMMatrix().rotateAxisAngleSelf(1,0,0,pitch).rotateAxisAngleSelf(0,1,0,yaw);
-    const scale=assemblyScale(envelope.map(point=>rotation.transformPoint(point)),plane.clientWidth,plane.clientHeight,perspective,zoom);
+    const points=framing==='result' && resultEnvelope.length ? resultEnvelope : envelope;
+    const zoom=zooms[framing];
+    const scale=assemblyScale(points.map(point=>rotation.transformPoint(point)),plane.clientWidth,plane.clientHeight,perspective,zoom);
     camera.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg)';
     rig.style.transform='scale3d('+[scale,scale,scale].join(',')+') translate3d('+anchor.map(value=>-value+'px').join(',')+')';
     mesh?.setCamera({width:plane.clientWidth,height:plane.clientHeight,perspective,scale,rotation,anchor});
     if (zoomOut) zoomOut.disabled=zoom<=.5;
     if (zoomIn) zoomIn.disabled=zoom>=2.4;
-    if (fit) fit.disabled=zoom===1;
+    if (fit) fit.disabled=zoom===1 && (position!==last() || framing==='result');
+  }
+
+  function setFraming(value) {
+    if (value===framing) return;
+    framing=value;
+    showCamera();
   }
 
   function fitTrajectory() {
@@ -122,6 +134,15 @@ export function setupAssembly({onFlat}) {
     anchor=['x','y','z'].map(axis=>(Math.min(...final.map(p=>p[axis]))+Math.max(...final.map(p=>p[axis])))/2);
     if (!anchor.every(Number.isFinite)) anchor=[0,0,0];
     envelope=[];
+    resultEnvelope=[];
+    // Keep only support points around the final shape so orbit stays inexpensive on flexible meshes.
+    for (const x of [-1,0,1]) for (const y of [-1,0,1]) for (const z of [-1,0,1]) {
+      if (!x&&!y&&!z||!final.length) continue;
+      const extreme=final.reduce((best,p)=>p.x*x+p.y*y+p.z*z>best.x*x+best.y*y+best.z*z ? p : best);
+      resultEnvelope.push(new DOMPoint(extreme.x-anchor[0],extreme.y-anchor[1],extreme.z-anchor[2]));
+    }
+    fitContactShadow(final);
+
     // Boxes bound each intermediate pose and keep orbit updates independent of mesh density.
     for (let i=0;i<=last()*18;i++) {
       const corners=points(i/18);
@@ -132,6 +153,22 @@ export function setupAssembly({onFlat}) {
       });
       for (const x of extent[0]) for (const y of extent[1]) for (const z of extent[2]) envelope.push(new DOMPoint(x,y,z));
     }
+  }
+
+  function fitContactShadow(points) {
+    shadow.hidden=!last()||!points.length;
+    if (shadow.hidden) return;
+    const floor=Math.max(...points.map(p=>p.y));
+    const height=floor-Math.min(...points.map(p=>p.y));
+    const base=points.filter(p=>p.y>=floor-height*.13-.25);
+    const left=Math.min(...base.map(p=>p.x)), right=Math.max(...base.map(p=>p.x));
+    const far=Math.min(...base.map(p=>p.z)), near=Math.max(...base.map(p=>p.z));
+    const width=Math.max(right-left,height*.23), depth=Math.max(near-far,height*.11);
+    const softEdge=Math.min(width,Math.max(depth,height*.25))*.25;
+    const spanX=width+2*softEdge, spanZ=depth+2*softEdge;
+    shadow.style.width=spanX+'px';
+    shadow.style.height=spanZ+'px';
+    shadow.style.transform='translate3d('+[(left+right-spanX)/2,floor+.7,(far+near-spanZ)/2].map(n=>n+'px').join(',')+') rotateX(90deg)';
   }
 
   function paintFace(entry,visible) {
@@ -153,6 +190,7 @@ export function setupAssembly({onFlat}) {
 
   function drawAt(at) {
     position=at;
+    shadow.style.opacity=String(Math.max(0,Math.min(1,1+(at-last())*2)));
     if (mesh) { mesh.draw(at); return; }
     if (meshPending) return;
     const world=new Map();
@@ -171,7 +209,7 @@ export function setupAssembly({onFlat}) {
       const normal=location.transformPoint(new DOMPoint(0,0,1,0));
       const magnitude=Math.hypot(normal.x,normal.y,normal.z)||1;
       const facing=Math.max(0,(normal.x*.35-normal.y*.73+normal.z*.59)/magnitude);
-      const shade=String(.14*(1-facing));
+      const shade=String(.19*(1-facing));
       if (shade!==entry.shade) {
         if (panel.tint && !panel.tint.startsWith('rgba')) face.style.setProperty('--face-shade',shade);
         printed?.style.setProperty('--face-shade',shade);
@@ -186,7 +224,7 @@ export function setupAssembly({onFlat}) {
     next.disabled=meshPending||step>=end;
     play.disabled=meshPending||end<=0;
     const reached=position===end;
-    play.textContent=playing ? 'Пауза' : reached ? 'Сначала' : position ? 'Продолжить' : 'Собрать';
+    play.textContent=playing ? 'Пауза' : reached ? 'Показать сборку' : position ? 'Продолжить' : 'Собрать';
     play.setAttribute('aria-label',play.textContent);
     const stage=end ? (step+1)+' / '+(end+1)+' · '+model.steps[step] : model.steps[0];
     $('fold-step').textContent=stage;
@@ -194,6 +232,7 @@ export function setupAssembly({onFlat}) {
     progress.value=step;
     progress.disabled=meshPending||end<=0;
     progress.setAttribute('aria-valuetext',stage);
+    if (fit) fit.disabled=zooms[framing]===1 && (!reached || framing==='result');
     for(const {panel,face} of entries) {
       face?.toggleAttribute('data-fold-active',model.grade==='folding'&&step>0&&step<end&&panel.poses.some(pose=>pose.step===step));
     }
@@ -243,6 +282,7 @@ export function setupAssembly({onFlat}) {
   function start(delay = 160) {
     if (!model||!last()) return;
     stop();
+    setFraming('trajectory');
     if (position===last()) { step=0; drawAt(0); }
     playing=true;
     updateControls();
@@ -251,7 +291,7 @@ export function setupAssembly({onFlat}) {
 
   function createDomPanels() {
     const parents=new Map();
-    rig.replaceChildren();
+    rig.replaceChildren(shadow);
     for (const entry of entries) {
       const {panel}=entry;
       const pivot=div('fold-pivot'), face=div('fold-face');
@@ -280,12 +320,12 @@ export function setupAssembly({onFlat}) {
     meshPending=false;
   }
 
-  function build(reset, playOnce=false) {
+  function build(openResult=false) {
     disposeMesh();
     const { item,values,geometry } = input;
     model=assemblyModel(item.id,values,geometry,geometry.zones);
     if (!model?.panels?.length) { show(false); return; }
-    rig.replaceChildren();
+    rig.replaceChildren(shadow);
     entries=model.panels.map((panel,index)=>{
       const x=panel.offsetX??0,y=panel.offsetY??0;
       return {panel,index,vertices:panel.vertices??[[x,y],[x+panel.w,y],[x,y+panel.h],[x+panel.w,y+panel.h]]};
@@ -293,17 +333,17 @@ export function setupAssembly({onFlat}) {
     if (viewedId!==item.id) {
       viewedId=item.id;
       [yaw,pitch]=defaultAngles();
-      angle='perspective'; zoom=1;
+      angle='perspective'; zooms.trajectory=zooms.result=1;
     }
     view.value=angle;
-    step=reset ? 0 : Math.min(step,last());
+    if (openResult) framing='result';
+    step=openResult ? last() : Math.min(step,last());
     $('fold-note').textContent=model.note;
     fitTrajectory();
     function ready() {
       meshPending=false;
       showCamera();
       go(step,false);
-      if (playOnce) start(460);
     }
     if (!model.deforming) {
       updateArtwork(geometry.artwork);
@@ -350,20 +390,33 @@ export function setupAssembly({onFlat}) {
     toggle.setAttribute('aria-pressed',String(on));
     if (!on) { disposeMesh(); onFlat(); return; }
     seamView.hidden=!roundType(input.item.id);
-    build(true,true);
+    build(true);
   }
 
   function zoomBy(factor) {
-    zoom=Math.max(.5,Math.min(2.4,zoom*factor));
+    zooms[framing]=Math.max(.5,Math.min(2.4,zooms[framing]*factor));
     showCamera();
   }
-  function fitCamera() { zoom=1; showCamera(); }
+  function fitCamera() {
+    framing=position===last() ? 'result' : 'trajectory';
+    zooms[framing]=1;
+    showCamera();
+  }
   function orbitTo(target) { angle=target; view.value=target; showCamera(); }
 
   toggle.addEventListener('click',()=> { if (input?.item.make && input.geometry) show(!active); });
-  progress.addEventListener('input', () => { stop(); go(progress.valueAsNumber,false); });
+  progress.addEventListener('input', () => {
+    stop();
+    const destination=progress.valueAsNumber;
+    setFraming(destination===last() ? 'result' : 'trajectory');
+    go(destination,false);
+  });
   play.addEventListener('click',()=> { if (playing) { stop(); updateControls(); } else start(); });
-  back.addEventListener('click',()=> { stop(); go(Math.max(0,step-1)); });
+  back.addEventListener('click',()=> {
+    stop();
+    setFraming('trajectory');
+    go(Math.max(0,step-1));
+  });
   next.addEventListener('click',()=> { stop(); go(Math.min(last(),step+1)); });
   view.addEventListener('change',()=>{
     const angles={perspective:defaultAngles(),front:[0,0],back:[180,0],side:[-90,0],top:[0,-76],bottom:[0,76],seam:[180,-8]};
