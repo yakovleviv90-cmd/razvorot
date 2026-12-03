@@ -1,4 +1,4 @@
-import { arc, assertGeometry, ellipse, path, poly, rect, requireFit } from './geometry.mjs';
+import { arc, assertGeometry, bounds, ellipse, path, poly, rect, requireFit } from './geometry.mjs';
 
 const unitInMm = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, pc: 25.4 / 6 };
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -124,9 +124,9 @@ const layerRoles = new Map([
   ['рез', 'cut'], ['контур оформления', 'print'], ['биговка', 'crease'],
   ['клей', 'glue'], ['вылет', 'bleed'], ['сетка по форме', 'grid'],
 ]);
-const knownRoles = new Map(['cut','print','crease','seam','glue','bleed','safe','grid','guide','noPrint','annotation']
+const knownRoles = new Map(['cut','print','crease','seam','glue','bleed','safe','grid','guide','noPrint','annotation','dimension']
   .map(role => [role.toLowerCase(), role]));
-const paintDefaults = { fill: '#000', stroke: 'none', 'fill-opacity': '1', 'stroke-opacity': '1', 'stroke-width': '1' };
+const paintDefaults = { fill: '#000', stroke: 'none', 'fill-opacity': '1', 'stroke-opacity': '1', 'stroke-width': '1', 'fill-rule': 'nonzero' };
 const zero = value => /^[-+]?(?:0+(?:\.0*)?|\.0+)(?:%|px|mm|pt)?$/i.test(value);
 
 function painted(color) {
@@ -188,24 +188,30 @@ function drawCommands(commands, transform) {
   });
 }
 
-export function importSvg(xml, title, unknownRole = 'guide') {
+export function importSvg(xml, title, unknownRole = 'guide', asset = false) {
+  const logo = asset === true, graphic = asset === 'graphic', art = logo || graphic;
+  const colorContext = graphic ? document.createElement('canvas').getContext('2d') : null;
   requireFit(xml.length <= 1_000_000 && !/<!\s*(DOCTYPE|ENTITY)/i.test(xml), 'Подойдёт SVG без DTD размером до 1 МБ.');
   const doc = new DOMParser().parseFromString(xml, 'image/svg+xml');
   const root = doc.documentElement;
   requireFit(root.localName === 'svg' && root.namespaceURI === svgNS && !doc.querySelector('parsererror'), 'Файл не является корректным SVG.');
-  const w = dimension(root.getAttribute('width')), h = dimension(root.getAttribute('height'));
   const box = numbers(root.getAttribute('viewBox') ?? '');
+  const w = art ? 100 : dimension(root.getAttribute('width'));
+  const h = art ? 100 * box[3] / box[2] : dimension(root.getAttribute('height'));
   requireFit(box.length === 4 && box[2] > 0 && box[3] > 0 && Math.abs(w / box[2] - h / box[3]) / (w / box[2]) < 0.00001,
     'Для масштаба 1:1 нужен viewBox с теми же пропорциями, что и физический размер страницы.');
   requireFit(w <= 4900 && h <= 4900, 'Страница SVG больше 4900 мм.');
   const sx = w / box[2], sy = h / box[3], origin = [sx, 0, 0, sy, -sx * box[0], -sy * box[1]];
   const paths = [];
+  const styledExport = !art && root.getAttribute('data-razvorot-artwork') === '1';
   let nodes = 0, commandCount = 0;
   function walk(el, parent, role, depth, parentPaint) {
     requireFit(++nodes <= 1500 && depth <= 32, 'В SVG слишком много вложенных объектов.');
     requireFit(el.namespaceURI === svgNS, 'В SVG найден внешний тип элемента.');
     const tag = el.localName;
     if (ignoredTags.has(tag)) return;
+    if (styledExport && el.parentElement === root &&
+      (tag === 'g' && el.id === 'artwork' || tag === 'defs' && el.id === 'artwork-clips')) return;
     if (tag === 'defs' && el.children.length === 0) return;
     requireFit(tag === 'g' || el === root || drawingTags.has(tag), 'В SVG есть неподдерживаемый элемент: ' + tag + '. Используй плоские кривые без текста, растров и масок.');
     const style = el.getAttribute('style') ?? '', declarations = declaredStyle(style);
@@ -214,6 +220,13 @@ export function importSvg(xml, title, unknownRole = 'guide') {
       'Удали маски, эффекты и скрытые детали перед импортом.');
     const prop = key => (declarations.get(key) ?? el.getAttribute(key) ?? '').trim().toLowerCase();
     if (prop('display') === 'none' || ['hidden', 'collapse'].includes(prop('visibility')) || zero(prop('opacity'))) return;
+    if (graphic) {
+      requireFit(!el.hasAttribute('class') && [...declarations.keys()].every(key =>
+        Object.hasOwn(paintDefaults, key) || ['display', 'visibility', 'opacity'].includes(key)),
+        'Для графики задай заливки прямо в SVG. Удали классы, смешивание и эффекты.');
+      requireFit(!prop('opacity') || ['1','100%'].includes(prop('opacity')),
+        'Для графики подходят непрозрачные заливки. Убери прозрачность.');
+    }
     const paint = inheritedPaint(el, declarations, parentPaint);
     const next = multiply(parent, transforms(el.getAttribute('transform')));
     const id = (el.getAttribute('id') ?? '').toLowerCase();
@@ -223,18 +236,47 @@ export function importSvg(xml, title, unknownRole = 'guide') {
       const fill = tag !== 'line' && painted(paint.fill) && !zero(paint['fill-opacity']);
       const stroke = painted(paint.stroke) && !zero(paint['stroke-opacity']) && !zero(paint['stroke-width']);
       if (!fill && !stroke) return;
+      if (art) requireFit(fill && !stroke, 'Используй заливки. Преобразуй обводки и текст в контуры перед загрузкой.');
+      let color;
+      if (graphic) {
+        requireFit(['1','100%'].includes(paint['fill-opacity']) && /^(?:#[\da-f]{3,8}|[a-z]+|rgba?\([\d.,%\s/+-]+\))$/i.test(paint.fill)
+          && CSS.supports('color', paint.fill), 'Используй сплошные непрозрачные цвета RGB без градиентов.');
+        colorContext.fillStyle = '#010203';
+        colorContext.fillStyle = paint.fill;
+        color = colorContext.fillStyle;
+        if (color === '#010203') {
+          colorContext.fillStyle = '#fff';
+          colorContext.fillStyle = paint.fill;
+          color = colorContext.fillStyle;
+        }
+        requireFit(/^#[\da-f]{6}$/i.test(color) && paint.fill !== 'currentcolor' && paint.fill !== 'inherit',
+          'Используй сплошные непрозрачные цвета RGB без градиентов.');
+      }
       const item = shape(el, key ?? role);
       const commands = drawCommands(item.commands, next);
       commandCount += commands.length;
       requireFit(commandCount <= 3500, 'В SVG слишком много точек. Сократи число контуров.');
-      paths.push(path(item.role, commands));
+      paths.push(art ? { ...path('guide', commands), evenOdd: paint['fill-rule'] === 'evenodd', ...(graphic ? {color} : {}) }
+        : path(item.role, commands));
     } else {
       for (const child of el.children) walk(child, next, key ?? role, depth + 1, paint);
     }
   }
   walk(root, origin, unknownRole === 'cut' ? 'cut' : 'guide', 0, paintDefaults);
-  const area = assertGeometry(paths);
+  const area = art ? bounds(paths) : assertGeometry(paths);
+  if (art) requireFit(area.width > 0 && area.height > 0 && Number.isFinite(area.width) && Number.isFinite(area.height),
+    'В SVG нет пригодных векторных контуров.');
   requireFit(area.left >= -0.02 && area.top >= -0.02 && area.right <= w + 0.02 && area.bottom <= h + 0.02,
     'Часть геометрии выходит за страницу. Увеличь страницу SVG до контуров.');
-  return { title, paths, area, sourcePage: { x: 0, y: 0, width: w, height: h } };
+  return { title, paths, area, styledExport, sourcePage: { x: 0, y: 0, width: w, height: h } };
+}
+
+export function importLogo(xml) {
+  requireFit(xml.length <= 200000, 'Подойдёт SVG-логотип размером до 200 КБ.');
+  return importSvg(xml, '', 'guide', true);
+}
+
+export function importGraphic(xml) {
+  requireFit(xml.length <= 200000, 'Подойдёт SVG с графикой размером до 200 КБ.');
+  return importSvg(xml, '', 'guide', 'graphic');
 }

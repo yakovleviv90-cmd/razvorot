@@ -1,0 +1,111 @@
+// Silhouette paths use an outlined 24 × 24 view box.
+export const catalogFamilies = [
+  {
+    id: 'corrugated',
+    name: 'Гофрокороб',
+    icon: 'M3 8.5 12 4l9 4.5v10L12 23 3 18.5zM3 8.5l9 4.5 9-4.5M12 13v10M7.5 6.25l9 4.5v3',
+    ids: [
+      'gost-9142-a', 'gost-9142-a-Б', 'gost-9142-a-В', 'gost-9142-a-Г',
+      'gost-9142-a-Д', 'gost-9142-a-Е', 'gost-9142-a-Ж', 'gost-9142-a-И',
+      'gost-9142-a-1.1', 'gost-9142-a-1.3', 'gost-9142-a-2.1', 'gost-9142-a-2.2',
+      'gost-9142-a-2.3', 'gost-9142-a-2.4',
+    ],
+  },
+  {
+    id: 'rigid-box',
+    name: 'Коробка с крышкой',
+    icon: 'M3 7l7-3 11 2.5v4l-7 3L3 11zM3 7l11 2.5 7-3M14 9.5v4M4 13v5l10 2.5 6-2.7v-5M14 13.5v7',
+    ids: ['rigid-base-and-lid'],
+  },
+  {
+    id:'folding-carton',
+    name:'Складная пачка',
+    icon:'M5 8l11-3 4 2v13L9 22l-4-2zM5 8l4 2 11-3M9 10v12M5 8l2-5 10 1-1 1',
+    ids:['gost-33781-b-II-2'],
+  },
+  {
+    id: 'cardboard-sleeve',
+    name: 'Картонный рукав',
+    icon: 'M3 8l13-3 5 2v10L8 20l-5-2zM3 8l5 2 13-3M8 10v10M12 12.5l5-1.2v4.2l-5 1.2zM3 8v10',
+    ids: ['carton-belly-band'],
+  },
+  {
+    id: 'standing-pouch',
+    name: 'Дойпак и похожие',
+    icon: 'M6 3h12l-.5 5.5L20 20q-8 3-16 0L6.5 8.5zM6 7h12M5 18q7-2 14 0M9 10.5h6v4H9z',
+    ids: ['abc-doy', 'abc-doy-window', 'abc-quad', 'abc-center', 'abc-stabilo', 'abc-handle'],
+  },
+  {
+    id: 'paper-bag',
+    name: 'Бумажный пакет',
+    icon: 'M5 8l13-1 2 13-13 1zM5 8l-1 12 3 1M9 8V5a3 3 0 0 1 6 0v2.2M6.5 17.5 19.5 16',
+    ids: ['paperbag-gusset'],
+  },
+  {
+    id: 'envelope',
+    name: 'Конверт',
+    icon: 'M3 6h18v12H3zM3 6l9 7 9-7M3 18l6.5-6M21 18l-6.5-6',
+    ids: ['envelope-side'],
+  },
+  {
+    id: 'sachet',
+    name: 'Пакетик-саше',
+    icon: 'M6 3h12l1 18H5zM6 6h12M5.2 18h13.6M9 10h6M10 13.5h4',
+    ids: ['sachet-3', 'sachet-4'],
+  },
+  {
+    id: 'film',
+    name: 'Плёнка в рулоне',
+    icon: 'M6 4c2.2 0 4 2.4 4 5.5S8.2 15 6 15s-4-2.4-4-5.5S3.8 4 6 4zM6 4h11c2.2 0 4 2.4 4 5.5v10h-8v-4h-7M6 7c1 0 1.5 1.1 1.5 2.5S7 12 6 12 4.5 10.9 4.5 9.5 5 7 6 7z',
+    ids: ['abc-reel', 'flowpack-lap'],
+  },
+  {
+    id: 'label',
+    name: 'Этикетка и бирка',
+    icon: 'M3 11l8-8h8.5L21 4.5V13l-8 8zM16.5 7.7a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM8 12l4 4',
+    ids: ['label-rectangle', 'label-ellipse', 'label-cylinder', 'label-cone', 'hang-tag'],
+  },
+  {
+    id: 'cup',
+    name: 'Стакан и тубус',
+    icon: 'M4 5c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2zM4 5l2.5 15c2.1 1.3 8.9 1.3 11 0L20 5M5.2 11.5c3.4 1.4 10.2 1.4 13.6 0',
+    ids: ['cup-artwork', 'label-cone', 'label-cylinder', 'abc-lid'],
+  },
+  {
+    id: 'bottle',
+    name: 'Бутылка',
+    icon: 'M9 3h6v5c0 1.6 3 2.4 3.5 4v7.5c0 1-1 1.5-2 1.5h-9c-1 0-2-.5-2-1.5V12C6 10.4 9 9.6 9 8zM9 6h6M5.5 13h13M5.5 17.5h13',
+    ids: ['bottle-wrap', 'label-cylinder', 'label-cone', 'label-rectangle', 'label-ellipse', 'spec-64'],
+    hint: 'Круговая этикетка с примеркой на бутылке. Для прямой печати по сложному корпусу нужен чертёж поставщика.',
+  },
+  {
+    id: 'jar',
+    name: 'Банка',
+    icon: 'M4 5c0-1.4 3.6-2.5 8-2.5s8 1.1 8 2.5-3.6 2.5-8 2.5S4 6.4 4 5zM4 5v3c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V5M5 9.4v9.1C5 19.9 8.1 21 12 21s7-1.1 7-2.5V9.4M5 14h14',
+    ids: ['jar-wrap', 'label-cylinder', 'label-ellipse', 'label-rectangle', 'spec-66'],
+    hint: 'Круговая этикетка с примеркой на банке. Для рельефного корпуса или запайки нужен чертёж поставщика.',
+  },
+  {
+    id: 'tube',
+    name: 'Тюбик',
+    icon: 'M6 3h12l-2 13-2 1.5v3.5h-4v-3.5L8 16zM6.5 6h11M10 17.5h4M10 10h4',
+    ids: ['label-cylinder', 'label-rectangle', 'label-ellipse', 'spec-65'],
+    hint: 'Этикетка на подходящий участок. Прямая печать с швом и обжимом по чертежу.',
+  },
+  {
+    id: 'tray',
+    name: 'Лоток',
+    icon: 'M2.5 10 8 6h10l3.5 4-5.5 4h-10zM2.5 10l2 6 3 2.5h9L20 16l1.5-6M6 14l1.5 4.5M16 14l.5 4.5M7 10l2-1.5h8l1 1.5',
+    ids: [
+      'label-rectangle', 'label-ellipse', 'gost-9142-a-3.1', 'gost-9142-a-3.2',
+      'gost-9142-a-3.3', 'spec-61', 'spec-62', 'spec-63',
+    ],
+    hint: 'Плоская наклейка по размеру. Лоток и крышка для запайки по чертежу.',
+  },
+  {
+    id: 'partition',
+    name: 'Перегородка',
+    icon: 'M3 9l8-5 10 5v6l-8 5-10-5zM3 9l10 5 8-5M13 14v6M7 6.5l10 5v6M7.5 11.2l8.4-4.8M7.5 11.2v6',
+    ids: ['partition-grid'],
+  },
+];

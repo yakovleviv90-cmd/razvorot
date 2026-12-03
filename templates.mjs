@@ -1,6 +1,7 @@
 import { arc, artworkRect, assertGeometry, ellipse, line, path, poly, rect, requireFit } from './geometry.mjs';
 import { abcPackTemplates } from './abc-pack.mjs';
 import { corrugatedTemplates } from './corrugated.mjs';
+import { foldingCartonPaths } from './folding-carton.mjs';
 
 const gostBox = 'https://files.stroyinf.ru/Data2/1/4293763/4293763552.pdf#page=25';
 const gostEnvelope = 'https://files.stroyinf.ru/Data2/1/4294818/4294818613.pdf#page=4';
@@ -37,7 +38,7 @@ function wrapRect({ diameter, h, seam, safe, bleed, gridRows = 1, gridColumns = 
   return paths;
 }
 
-function cone({ top, bottom, h, seam, bleed, safe, gridRows, gridColumns }) {
+function cone({ top, bottom, h, seam, bleed, safe, gridRows, gridColumns }, clipOffset) {
   requireFit(top >= bottom, 'Верхний диаметр должен быть не меньше нижнего.');
   requireFit(Math.abs(seam) < Math.PI * top / 2, 'Стык должен быть меньше половины верхней окружности.');
   if (top === bottom) return wrapRect({ diameter: top, h, seam, safe, bleed, gridRows, gridColumns });
@@ -48,22 +49,24 @@ function cone({ top, bottom, h, seam, bleed, safe, gridRows, gridColumns }) {
   const start = -sweep / 2, end = sweep / 2;
   const coord = (r, offset) => (a) => [r * Math.sin(a), offset + 2 * r * Math.sin(a / 2) ** 2];
   const tangent = (r) => (a) => [r * Math.cos(a), r * Math.sin(a)];
-  function sector(role, left, right, offset = 0) {
+  function sector(role,left,right,offset=0,rightOffset=offset) {
     const r1 = outer + offset, r2 = inner - offset;
     requireFit(r2 > Math.abs(offset) && r1 > r2, 'Отступ не помещается на конической развёртке.');
-    const t1 = Math.asin(offset / r1), t2 = Math.asin(offset / r2);
-    requireFit(right - left + 2 * t1 > 0 && right - left + 2 * t2 > 0 &&
-      right - left + Math.max(t1, t2) * 2 < 2 * Math.PI, 'Отступ пересекает стык конической развёртки.');
-    const outerPoint = coord(r1, -offset), innerPoint = coord(r2, slope + offset);
-    return path(role, [
-      ['M', ...outerPoint(left - t1)], ...arc(outerPoint, tangent(r1), left - t1, right + t1),
-      ['L', ...innerPoint(right + t2)], ...arc(innerPoint, tangent(r2), right + t2, left - t2), ['Z'],
+    const t1=Math.asin(offset/r1),t2=Math.asin(offset/r2);
+    const u1=Math.asin(rightOffset/r1),u2=Math.asin(rightOffset/r2);
+    requireFit(right-left+t1+u1>0 && right-left+t2+u2>0 &&
+      right-left+Math.max(t1+u1,t2+u2)<2*Math.PI,'Отступ пересекает стык конической развёртки.');
+    const outerPoint=coord(r1,-offset),innerPoint=coord(r2,slope+offset);
+    return path(role,[
+      ['M',...outerPoint(left-t1)],...arc(outerPoint,tangent(r1),left-t1,right+u1),
+      ['L',...innerPoint(right+u2)],...arc(innerPoint,tangent(r2),right+u2,left-t2),['Z'],
     ]);
   }
+  const designEnd=end-Math.max(seam,0)/outer;
+  if (clipOffset!==undefined) return [sector('print',start,designEnd,clipOffset,seam>0?0:clipOffset)];
   const paths = [sector('cut', start, end)];
   if (seam > 0) paths.push(sector('seam', end - seam / outer, end));
   if (bleed) paths.push(sector('bleed', start, end, bleed));
-  const designEnd = end - Math.max(seam, 0) / outer;
   if (safe) paths.push(sector('safe', start, designEnd, -safe));
   for (const fraction of divisions(gridRows)) {
     const offset = slope * fraction, radius = outer - offset;
@@ -75,6 +78,16 @@ function cone({ top, bottom, h, seam, bleed, safe, gridRows, gridColumns }) {
     paths.push(line('grid', ...coord(outer, 0)(angle), ...coord(inner, slope)(angle)));
   }
   return paths;
+}
+
+export function wrapPrintClip(values, offset=0) {
+  const diameter=values.diameter??values.top;
+  if (values.diameter || values.top===values.bottom) {
+    const core=Math.PI*diameter+Math.min(values.seam,0);
+    const right=values.seam>0?core:core+offset;
+    return rect('print',-offset,-offset,right+offset,values.h+2*offset).commands;
+  }
+  return cone(values,offset)[0].commands;
 }
 
 function cartonTube({ l, w, h, glue, window = 0, windowHeight = 24 }) {
@@ -217,6 +230,36 @@ function tag({ w, h, hole, inset, radius, bleed, safe }) {
 
 const cyl = [n('diameter', 'Наружный диаметр', 75, 4, 600, 'По окружности именно в зоне оформления.'), h(62),
   n('seam', 'Стык', -2, -200, 200, 'Отрицательное значение создаёт зазор, положительное — нахлёст.')];
+function standingLabelParams({diameter,labelHeight,labelBottom,bodyHeight,capDiameter,capHeight}) {
+  return [
+    n('diameter','Диаметр под этикеткой',diameter,12,600,'Снаружи поперёк ровной цилиндрической стенки. Измерь внизу и вверху будущей этикетки.'),
+    n('h','Высота этикетки',labelHeight,8,340,'Между нижней и верхней кромками этикетки, вдоль изделия.'),
+    n('labelBottom','От дна до этикетки',labelBottom,0,500,'От опорной плоскости тары до нижней кромки этикетки.'),
+    n('bodyHeight','Высота прямой стенки',bodyHeight,10,650,'От опорной плоскости до плеча бутылки или нижней границы крышки банки.'),
+    { ...cyl[2] },
+    n('capDiameter','Диаметр крышки',capDiameter,8,650,'Максимальный внешний диаметр крышки для объёмного просмотра.'),
+    n('capHeight','Высота крышки',capHeight,2,100,'От нижней кромки до верха крышки.'),
+  ];
+}
+
+const bottle = [
+  ...standingLabelParams({diameter:65,labelHeight:85,labelBottom:25,bodyHeight:130,capDiameter:30,capHeight:18}),
+  n('shoulderHeight','Высота плеча',30,2,300,'От верха прямой стенки до начала цилиндра горла.'),
+  n('neckDiameter','Диаметр горла',26,5,500,'Диаметр видимого прямого горла под крышкой.'),
+  n('neckHeight','Высота видимого горла',12,0,200,'От верха плеча до нижней кромки крышки.'),
+  ...artwork,
+];
+const jar = [...standingLabelParams({diameter:76,labelHeight:53,labelBottom:10,bodyHeight:75,capDiameter:79,capHeight:14}), ...artwork];
+
+function standingLabel(p) {
+  requireFit(p.labelBottom+p.h<=p.bodyHeight,'Верх этикетки выходит за прямую стенку. Уменьши высоту этикетки или отступ от дна.');
+  if (p.neckDiameter!==undefined) {
+    requireFit(p.neckDiameter<=p.diameter,'Горло шире корпуса. Проверь наружные диаметры.');
+    requireFit(p.capDiameter>=p.neckDiameter,'Крышка уже горла. Проверь размеры для предпросмотра.');
+  }
+  return wrapRect(p);
+}
+
 const tapered = [
   { ...n('gridRows', 'Ряды сетки', 4, 1, 40, '1 убирает внутренние дуги.', 1), defaultForSaved: true },
   { ...n('gridColumns', 'Колонки сетки', 6, 1, 40, '1 убирает линии между дугами.', 1), defaultForSaved: true },
@@ -251,6 +294,19 @@ export const templates = [
   { id: 'carton-belly-band', name: 'Картонный рукав или обечайка с клеевым швом', family: 'Складной картон',
     alsoIn: ['Этикетки и обёртки'], aliases: 'Открытый картонный рукав; Картонная обечайка с клеевым швом',
     params: sleeveParams, note: 'Габариты задаются между линиями сгиба. Окно размещается по центру первой длинной панели.', make: cartonTube },
+  { id:'gost-33781-b-II-2', name:'Складная пачка с заправными язычками', family:'Складной картон',
+    code:'ГОСТ 33781-2016 · II-2', aliases:'Пачка II-2; картонная коробочка с язычками; складная коробка с крышкой и дном',
+    source:'https://files.stroyinf.ru/Data2/1/4293751/4293751075.pdf#page=25',
+    params:[
+      n('l','Длинная стенка',65,24,600,'Между боковыми биговками лицевой стенки.'),
+      n('b','Короткая стенка',32,8,340,'Между боковыми биговками торца.'),
+      n('h','Высота между биговками',105,25,700,'Между биговкой крышки и биговкой дна.'),
+      n('tongue','Длина язычка',12,3,100,'От биговки язычка до его свободного края.'),
+      n('glue','Клеевой клапан',0,0,30,'Ноль рассчитывает ширину по ГОСТу. При ручном вводе — 25–30% короткой стенки, до 30 мм.'),
+      n('clearance','Зазор у боковых кромок',.6,.1,10,'Небольшой отступ у сгиба, измеряется вдоль края открываемого клапана.'),
+      n('radius','Скругление язычка',3,.25,35,'Радиус скругления наружных углов.'),
+    ], make:foldingCartonPaths,
+    note:'Пачка II-2 по рисунку Б.7. Размеры задаются между биговками. Посадка язычков, толщина картона и направление волокон проверяются на материале тиража.' },
   { id: 'label-rectangle', name: 'Прямоугольная этикетка', family: 'Этикетки и обёртки',
     params: [w(), h(), radius, ...artwork], note: 'Плоский контур для резки и оформления. Вылет и безопасное поле измеряются от реза.', make: labelRect },
   { id: 'label-ellipse', name: 'Круглая или овальная этикетка', family: 'Этикетки и обёртки',
@@ -260,6 +316,14 @@ export const templates = [
     alsoIn: ['Стаканы и тубусы'], supplier: 'ABC Pack',
     aliases: 'Внешняя обёртка картонного тубуса; обёртка тубуса; гильза картонная; картонные гильзы', source: 'https://abcpack-official.ru/tubus/',
     params: [...cyl, ...artwork], note: 'Подходит для круговой этикетки и продольной обёртки тубуса или гильзы. Нахлёст отмечается отдельно. Для спиральной навивки нужен чертёж производства.', make: wrapRect },
+  { id:'bottle-wrap', name:'Бутылка · круговая этикетка', family:'Бутылки и банки', alsoIn:['Этикетки и обёртки'],
+    aliases:'Цилиндрическая бутылка; флакон; этикетка на бутылке; бутылка с плечом и горлом',
+    params:bottle, make:standingLabel,
+    note:'Файл содержит этикетку на прямой цилиндрической стенке. Плечо, горло и крышка нужны для примерки в 3D. Посадку на стекле или пластике проверь по отпечатку 1:1.' },
+  { id:'jar-wrap', name:'Банка · круговая этикетка', family:'Бутылки и банки', alsoIn:['Этикетки и обёртки'],
+    aliases:'Цилиндрическая банка; этикетка на банке; круглая банка с крышкой',
+    params:jar, make:standingLabel,
+    note:'Файл содержит этикетку на прямой стенке банки. Крышка показана в 3D. Рельеф, сужение корпуса и посадку сверяй на таре.' },
   { id: 'label-cone', name: 'Коническая этикетка или манжета', family: 'Этикетки и обёртки', alsoIn: ['Стаканы и тубусы'],
     params: tapered, note: 'Диаметры измеряются по краям зоны посадки этикетки или манжеты. Для соединения манжеты задай положительный нахлёст. Зазор снизу пропорционален диаметру.', make: cone },
   { id: 'hang-tag', name: 'Подвесная бирка', family: 'Этикетки и обёртки',

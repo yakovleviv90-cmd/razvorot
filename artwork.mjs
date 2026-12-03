@@ -1,0 +1,562 @@
+import { bounds, rect } from './geometry.mjs';
+import { defaultFont, defaultFontId, googleFonts } from './artwork-fonts.mjs';
+import { illustration, mapCommands, patternCommands, patterns } from './artwork-patterns.mjs';
+import { printZones } from './artwork-zones.mjs';
+import { wrapPrintClip } from './templates.mjs';
+import { directionPlan } from './artwork-directions.mjs';
+import { surfaceDirection } from './artwork-surface-directions.mjs';
+import { cleanPrintColor, colorForExport, defaultPrintColor, outputInk, resolvePalette } from './print-color.mjs';
+import { QrCode, QrSegment } from './artwork-qr.mjs';
+
+export const artworkVersion = 1;
+const generatedByGeometry = new WeakMap();
+export const styles = [
+  { id: 'plain', name: 'Чёрным по белому', ink: '#161616', accent: '#a7a7a7', paper: '#ffffff', headline: 1 },
+  { id: 'store', name: 'Синий и молочный', ink: '#172e4a', accent: '#83a4bf', paper: '#fbf8ee', headline: .92 },
+  { id: 'warm', name: 'Кирпичный и кремовый', ink: '#512619', accent: '#bf7559', paper: '#fff2de', headline: 1.13 },
+];
+
+export const fields = [
+  ['title','Название продукта',140], ['description','Короткое описание',260], ['details','Реквизиты и технический текст',680],
+  ['barcode','Цифры штрихкода',13], ['qr','Содержимое QR',330],
+  ['batch','Партия',50], ['quantity','Количество',50],
+];
+export const warehouse = id => id.startsWith('gost-9142-a');
+export function presetsFor(id) {
+  const layouts = composedPresets(id);
+  return id === 'partition-grid' ? layouts : [...layouts,{ id:'blank',name:'Бланк для заполнения' }];
+}
+
+function composedPresets(id) {
+  if (id === 'partition-grid') return [{ id: 'plain', name: 'Чистая деталь' }];
+  if (['gost-9142-a-1.1','gost-9142-a-1.3'].includes(id)) {
+    return [{ id: 'repeat', name: 'Название на крышке' }, { id: 'info', name: 'Крышка и торец' }];
+  }
+  if (warehouse(id)) {
+    const name = id.endsWith('2.4') ? 'Название на стенках' : 'Название на двух сторонах';
+    const variants = [{ id: 'repeat', name }, { id: 'info', name: 'Название и складская отметка' }];
+    if (id === 'gost-9142-a') variants.push({ id:'warehouse-form', name:'Бланк и складской код' },
+      { id:'cover-type', name:'Крупное название' }, { id:'cover-wrap', name:'Рисунок через сгиб' });
+    return variants;
+  }
+  if (id==='abc-doy-window') return [{id:'repeat',name:'Название над окном'},{id:'info',name:'Лицо и информация'},
+    {id:'pouch-story',name:'Окно в центре'}];
+  if (id==='cup-artwork'||id==='label-cone') return [{id:'repeat',name:'Логотип и подпись'},{id:'info',name:'Логотип, узор и QR'},
+    {id:'cup-orbit',name:'Полосы вокруг стакана'}];
+  return [{ id: 'repeat', name: 'Название по центру' }, { id: 'info', name: 'Название и информация' }];
+}
+
+export function defaultArtwork() {
+  return {
+    preset: 'info', style: 'plain', font: defaultFontId, bodyFont:'', showTech: true, barcodeType: 'ean13', manual: false,
+    content: Object.fromEntries(fields.map(([key]) => [key, ''])),
+    enabled: Object.fromEntries(fields.map(([key]) => [key, true])),
+    rotations: Object.fromEntries([...fields.map(([key]) => key),'blank'].map(key => [key,0])),
+    logos: [], placements:{}, graphics: [], graphicTarget:'', titleScale:1, printColor:defaultPrintColor(), pattern: 'none', scale: 1, density: 1, rotation: 0, seed: 1, complexity: .7, color: '',
+  };
+}
+
+function bounded(value, fallback, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+}
+
+export function quarterTurn(degrees) {
+  return [0,90,180,270].includes(degrees) ? degrees : 0;
+}
+
+export function validateArtwork(value, id) {
+  const clean = defaultArtwork();
+  if (!value || typeof value !== 'object') return clean;
+  for (const [key] of fields) {
+    if (typeof value.content?.[key] === 'string') clean.content[key] = value.content[key];
+    clean.enabled[key] = value.enabled?.[key] !== false;
+    clean.rotations[key] = quarterTurn(value.rotations?.[key]);
+    if (isPanel(value.placements?.[key])) clean.placements[key]=value.placements[key];
+  }
+  clean.style = styles.some(style => style.id === value.style) ? value.style : clean.style;
+  if (value.font && !googleFonts.some(item => item.id === value.font)) throw new Error('Шрифт сохранённого проекта отсутствует в каталоге.');
+  clean.font = value.font || clean.font;
+  if (value.bodyFont && !googleFonts.some(item=>item.id===value.bodyFont)) throw new Error('Шрифт основного текста отсутствует в каталоге.');
+  clean.bodyFont=value.bodyFont||'';
+  clean.preset = presetsFor(id).some(preset => preset.id === value.preset) ? value.preset : presetsFor(id)[0].id;
+  clean.pattern = value.pattern === 'illustration' || patterns.some(item => item.id === value.pattern) ? value.pattern : clean.pattern;
+  clean.color = typeof value.color === 'string' && /^#[a-f0-9]{6}$/i.test(value.color) ? value.color : '';
+  clean.showTech = value.showTech !== false;
+  clean.printColor=cleanPrintColor(value.printColor);
+  clean.titleScale = bounded(value.titleScale, 1, .7, 1.4);
+  clean.graphicTarget = graphicTargetId(value.graphicTarget, '');
+  clean.manual = value.manual === true;
+  clean.rotations.blank = quarterTurn(value.rotations?.blank);
+  clean.barcodeType = value.barcodeType === 'ean8' ? 'ean8' : 'ean13';
+  clean.scale = bounded(value.scale, 1, .6, 2.5);
+  clean.density = bounded(value.density, 1, .5, 1.5);
+  clean.rotation = bounded(value.rotation, 0, 0, 359);
+  clean.seed = Math.round(bounded(value.seed, 1, 0, 999999));
+  clean.complexity = bounded(value.complexity, .7, 0, 1);
+  if (Array.isArray(value.logos)) clean.logos = value.logos.slice(0, 3).map(logo => {
+    if (typeof logo?.xml !== 'string' || logo.xml.length > 200000) throw new RangeError('Логотип в проекте повреждён или слишком велик.');
+    return { name: typeof logo.name === 'string' ? logo.name.slice(0, 120) : 'Логотип', xml: logo.xml, on: logo.on !== false, turn:quarterTurn(logo.turn), ...(isPanel(logo.target)?{target:logo.target}:{}) };
+  });
+  if (Array.isArray(value.graphics)) clean.graphics = value.graphics.slice(0, 3).map(graphic => {
+    if (typeof graphic?.xml !== 'string' || graphic.xml.length > 200000) throw new RangeError('Графика в проекте повреждена или слишком велика.');
+    return { name:typeof graphic.name === 'string' ? graphic.name.slice(0, 120) : 'Графика', xml:graphic.xml,
+      on:graphic.on !== false, target:graphicTargetId(graphic.target,'all'), fit:graphic.fit === 'cover' ? 'cover' : 'contain',
+      use:graphic.use === 'layout' ? 'layout' : 'art', turn:quarterTurn(graphic.turn),
+      scale:bounded(graphic.scale,1,.6,2.5), x:bounded(graphic.x,0,-100,100), y:bounded(graphic.y,0,-100,100),
+      bleed:graphic.bleed===true,
+      colorMode:['ink','accent','paper'].includes(graphic.colorMode)?graphic.colorMode:'source',
+      colorMap:Object.fromEntries(Object.entries(graphic.colorMap??{}).slice(0,12)
+        .filter(([hex,key])=>/^#[\da-f]{6}$/.test(hex)&&['ink','accent','paper'].includes(key))) };
+  });
+  return clean;
+}
+
+function isPanel(value) {
+  return typeof value==='string' && /^panel:\d{1,2}$/.test(value);
+}
+
+function graphicTargetId(value, fallback) {
+  return typeof value === 'string' && /^(?:all|wrap|panel:\d{1,2})$/.test(value) ? value : fallback;
+}
+
+const polygonRect = (x, y, w, h) => rect('art', x, y, w, h).commands;
+function fill(ink,commands,clip,evenOdd=false) {
+  return typeof ink==='string' ? {color:ink,commands,clip,evenOdd}
+    : {color:ink.hex,paint:ink,commands,clip,evenOdd};
+}
+const codeInk = {kind:'cmyk',values:[0,0,0,100],hex:'#000000'};
+const leftCodes = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+const inverse = bits => bits.replace(/[01]/g, bit => bit === '0' ? '1' : '0');
+
+export function eanBits(value, type = 'ean13') {
+  const eight = type === 'ean8', length = eight ? 8 : 13, label = eight ? 'EAN-8' : 'EAN-13';
+  if (!/^\d+$/.test(value) || value.length !== length) throw new Error('Введи ровно ' + length + ' цифр ' + label + '.');
+  const numbers = [...value].map(Number);
+  const sum = numbers.slice(0,-1).reduce((total, digit, i) => total + digit * ((length - 2 - i) % 2 ? 1 : 3), 0);
+  if ((10 - sum % 10) % 10 !== numbers.at(-1)) throw new Error('Проверь контрольную цифру ' + label + '.');
+  const left = eight
+    ? numbers.slice(0,4).map(digit => leftCodes[digit])
+    : numbers.slice(1,7).map((digit,i) => parity[numbers[0]][i] === 'L' ? leftCodes[digit] : [...inverse(leftCodes[digit])].reverse().join(''));
+  return '101' + left.join('') + '01010' + numbers.slice(eight ? 4 : 7).map(digit => inverse(leftCodes[digit])).join('') + '101';
+}
+
+function textWidth(text, size, weight, fonts = defaultFont) {
+  const font = fonts[weight];
+  return [...text].reduce((width, symbol) => {
+    if (!font[symbol]) throw new Error('Выбранный шрифт не содержит символ «' + symbol + '» в тексте.');
+    return width + font[symbol][0] * size;
+  }, 0);
+}
+
+function outlineText(text, x, baseline, size, weight, fonts = defaultFont) {
+  const font = fonts[weight], commands = [];
+  for (const symbol of text) {
+    const [advance, glyph] = font[symbol];
+    commands.push(...mapCommands(glyph, (u, v) => [x + u * size, baseline + v * size]));
+    x += advance * size;
+  }
+  return commands;
+}
+
+function linesFor(text, width, size, weight, fonts) {
+  const lines = [];
+  for (const paragraph of text.split('\n')) {
+    if (!paragraph.trim()) { lines.push(''); continue; }
+    let line = '';
+    for (const word of paragraph.trim().split(/\s+/)) {
+      if (textWidth(word, size, weight, fonts) > width - .4) throw new Error('Длинное слово не помещается. Сократи его или увеличь панель.');
+      const combined = line ? line + ' ' + word : word;
+      if (line && textWidth(combined, size, weight, fonts) > width - .4) { lines.push(line); line = word; }
+      else line = combined;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function eanBlock(value, type) {
+  const bits = eanBits(value,type), bars = [], digits = [];
+  const eight = type === 'ean8', groups = eight ? 4 : 6, quiet = eight ? 7 : 11;
+  const w = eight ? 26.73 : 37.29, barHeight = eight ? 18.23 : 22.85, h = barHeight + 3.45;
+  for (const [i, bit] of [...bits].entries()) if (bit === '1') {
+    const guard = i < 3 || i >= 3 + 7 * groups && i < 8 + 7 * groups || i >= bits.length - 3;
+    bars.push(...polygonRect((quiet + i) * .33, 0, .33, guard ? barHeight + 1.65 : barHeight));
+  }
+  const centers = [
+    ...(eight ? [] : [1.8]),
+    ...Array.from({ length:groups }, (_,i) => (quiet+6.5 + 7*i)*.33),
+    ...Array.from({ length:groups }, (_,i) => (quiet+11.5+7*groups + 7*i)*.33),
+  ];
+  [...value].forEach((symbol,i) => {
+    const size = 2.8;
+    digits.push(...outlineText(symbol, centers[i] - textWidth(symbol,size,400)/2, barHeight+2.9, size, 400));
+  });
+  return { w,h,draw: () => [fill('#ffffff', polygonRect(0,0,w,h)),fill('#000000',[...bars,...digits])] };
+}
+
+function qrBlock(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  if (bytes.length > 640) throw new Error('Сократи содержимое QR до 640 байт.');
+  const code = QrCode.encodeSegments([QrSegment.makeEci(26), QrSegment.makeBytes(bytes)], QrCode.Ecc.MEDIUM);
+  const unit = .50, side = (code.size + 8) * unit, commands = [];
+  for (let y = 0; y < code.size; y++) {
+    for (let x = 0; x < code.size; x++) {
+      if (!code.getModule(x, y)) continue;
+      const start = x;
+      while (x + 1 < code.size && code.getModule(x + 1, y)) x++;
+      commands.push(...polygonRect((start + 4) * unit, (y + 4) * unit, (x - start + 1) * unit, unit));
+    }
+  }
+  return { w: side, h: side, draw: () => [fill('#ffffff',polygonRect(0,0,side,side)), fill('#000000',commands)] };
+}
+
+function toWorld(z, x, y) {
+  if (z.angle !== undefined) {
+    const a = Math.cos(z.angle), b = Math.sin(z.angle), dx = x - z.width / 2, dy = y - z.height / 2;
+    return [z.cx + a * dx - b * dy, z.cy + b * dx + a * dy];
+  }
+  switch (z.turn) {
+    case 90: return [z.x + z.w - y, z.y + x];
+    case 180: return [z.x + z.w - x, z.y + z.h - y];
+    case 270: return [z.x + y, z.y + z.h - x];
+    default: return [z.x + x, z.y + y];
+  }
+}
+
+function area(x, y, w, h) {
+  return { x,y,w,h };
+}
+
+function subtract(a, [x, y, w, h]) {
+  const l = Math.max(a.x,x), t = Math.max(a.y,y), r = Math.min(a.x+a.w,x+w), b = Math.min(a.y+a.h,y+h);
+  if (l >= r || t >= b) return [a];
+  return [area(a.x,a.y,a.w,t-a.y),area(a.x,b,a.w,a.y+a.h-b),
+    area(a.x,t,l-a.x,b-t),area(r,t,a.x+a.w-r,b-t)].filter(a => a.w > 0 && a.h > 0);
+}
+
+function available(z, padding, againstHoles) {
+  let rooms = [area(padding,padding,z.width-2*padding,z.height-2*padding)];
+  for (const [x,y,w,h] of z.holes ?? []) {
+    const margin = againstHoles;
+    rooms = rooms.flatMap(a => subtract(a, [x-z.x-margin,y-z.y-margin,w+2*margin,h+2*margin]));
+  }
+  return rooms.filter(a => a.w > 0 && a.h > 0).sort((a,b) => b.w * b.h - a.w * a.h);
+}
+
+function designSurface(z) {
+  if (z.surface) return z.surface;
+  return available(z, Math.min(1.5,z.width*.04,z.height*.04), z.holeMargin ?? 2).flatMap(a => mapCommands(polygonRect(a.x,a.y,a.w,a.h), (x,y) => toWorld(z,x,y)));
+}
+
+function graphicTargets(id, zones, geometry, values) {
+  const individual = zones.flatMap((z,i) => {
+    const clip = designSurface(z);
+    return clip.length ? [{ id:'panel:'+i, name:z.name, zones:[z], clip }] : [];
+  });
+  if (!individual.length) return [];
+  let clip=individual.flatMap(target=>target.clip), bleed;
+  if (['cup-artwork','label-cone','label-cylinder','bottle-wrap','jar-wrap'].includes(id)) {
+    clip=wrapPrintClip(values);
+    if (values.bleed) bleed=wrapPrintClip(values,values.bleed);
+  } else if (id==='label-rectangle') {
+    clip=geometry.paths.find(path=>path.role==='cut').commands;
+    bleed=geometry.paths.find(path=>path.role==='bleed')?.commands;
+    individual[0].clip=clip;
+    individual[0].bleed=bleed;
+  }
+  if (['gost-9142-a','gost-33781-b-II-2'].includes(id)) {
+    const walls=zones.filter(zone=>zone.key!=='lid');
+    const first=walls[0],last=walls.at(-1);
+    clip=polygonRect(first.x,first.y,last.x+last.w-first.x,first.h);
+    return [{id:'all',name:'Полоса всех стенок',zones:walls,clip},
+      {id:'wrap',name:'Лицо, правый торец и оборот',zones:walls.slice(0,3),
+        clip:polygonRect(first.x,first.y,walls[2].x+walls[2].w-first.x,first.h)},...individual];
+  }
+  return [{id:'all',name:'Все печатные зоны',zones,clip,bleed},...individual];
+}
+
+function placeGraphic(graphic,target,style) {
+  const box = bounds([{commands:target.clip}]);
+  const source = graphic.geometry.sourcePage;
+  const turn = graphic.turn;
+  const rotated = turn === 90 || turn === 270;
+  const w = rotated ? source.height : source.width, h = rotated ? source.width : source.height;
+  const scale = (graphic.fit === 'cover' ? Math.max : Math.min)(box.width/w,box.height/h)*graphic.scale;
+  const left=(box.left+box.right-w*scale)/2+box.width*graphic.x/100;
+  const top=(box.top+box.bottom-h*scale)/2+box.height*graphic.y/100;
+  function point(x,y) {
+    if (turn===90) return [left+(source.height-y)*scale,top+x*scale];
+    if (turn===180) return [left+(source.width-x)*scale,top+(source.height-y)*scale];
+    if (turn===270) return [left+y*scale,top+(source.width-x)*scale];
+    return [left+x*scale,top+y*scale];
+  }
+  return graphic.geometry.paths.map(item=>{
+    const key=graphic.colorMap?.[item.color]??graphic.colorMode;
+    return fill(style[key]??item.color,mapCommands(item.commands,point),target.clip,item.evenOdd);
+  });
+}
+
+function rotateBlock(item, turn) {
+  if (!turn) return item;
+  const {w,h}=item;
+  function point(x,y) {
+    if (turn===90) return [h-y,x];
+    if (turn===180) return [w-x,h-y];
+    return [y,w-x];
+  }
+  return { w:turn%180 ? h:w, h:turn%180 ? w:h, draw:() =>
+    item.draw().map(item=>({...item,commands:mapCommands(item.commands,point)})) };
+}
+
+function blockContent(content, logos, width, height, style, center, manual, barcodeType, blank, fonts, turns, heading = {}) {
+  const items = [];
+  for (const logo of logos) {
+    const box = logo.area;
+    const turn = logo.turn ?? 0;
+    const availableWidth = turn%180 ? height : width, availableHeight = turn%180 ? width : height;
+    const scale = Math.min(availableWidth * .65 / box.width, availableHeight * .16 / box.height, 45 / box.width);
+    if (!Number.isFinite(scale) || scale * box.height < 2) throw new Error('Логотип слишком мал на этой панели.');
+    const w = box.width * scale, h = box.height * scale;
+    items.push(rotateBlock({ w,h,draw: () => logo.paths.map(item =>
+      fill(style.ink, mapCommands(item.commands, (x,y) => [(x-box.left)*scale,(y-box.top)*scale]), undefined, item.evenOdd)) },turn));
+  }
+  const addText = (text, weight, size, key) => {
+    if (!text) return;
+    const turn = quarterTurn(turns[key]);
+    const maxWidth = turn%180 ? height : width;
+    let blockWidth = 0, blockHeight = 0;
+    const block = [];
+    for (const line of linesFor(text,maxWidth,size,weight,fonts)) {
+      const advance = textWidth(line,size,weight,fonts);
+      let ink = outlineText(line,0,size*.9,size,weight,fonts);
+      let w=advance, h=size*1.23;
+      if (ink.length) {
+        const extent = bounds([{commands:ink}]);
+        const left = Math.min(0, extent.left), top = Math.min(0, extent.top);
+        w = Math.max(advance, extent.right) - left;
+        h = Math.max(h, extent.bottom - top);
+        if (w > maxWidth) throw new Error('Строка не помещается в выбранном направлении.');
+        if (left || top) ink = mapCommands(ink,(x,y)=>[x-left,y-top]);
+      }
+      if (ink.length) block.push(...mapCommands(ink,(x,y)=>[x,y+blockHeight]));
+      blockWidth=Math.max(blockWidth,w);
+      blockHeight+=h;
+    }
+    items.push(rotateBlock({w:blockWidth,h:blockHeight,draw:()=>block.length ? [fill(style.ink,block)] : []},turn));
+  };
+  const size=heading.surface ? Math.min(18,width*.15,height*.28) : heading.wrap ? Math.min(19,width*.14,height*.29) : heading.cover ? Math.min(32,width*.21,height*.34)
+    : heading.back ? Math.min(10,width*.12,height*.18) : Math.min(28,width*.13,height*.18);
+  let titleSize=size*style.headline*(heading.scale??1);
+  if ((heading.cover||heading.back) && content.title) {
+    const longest=Math.max(...content.title.split(/\s+/).map(word=>textWidth(word,1,700,fonts)));
+    const line=turns.title%180 ? height : width;
+    titleSize=Math.min(titleSize,line/longest*.96);
+  }
+  addText(content.title,700,Math.max(3.2,titleSize),'title');
+  addText(content.description,400, Math.max(2.9, Math.min(heading.cover ? 6.4 : 5.5,width*(heading.cover?.046:.035))),'description');
+  addText(content.details,400,heading.back ? Math.max(3.1,Math.min(5.2,width*.057)) : 3.1,'details');
+  const writeIn = [['batch','Партия'],['quantity','Количество']];
+  if (blank) writeIn.unshift(['title','Наименование']);
+  for (const [key,label] of writeIn) {
+    if (content[key]) addText(label + ': ' + content[key],400,3.2,key);
+    else if (manual) {
+      const turn = blank ? 0 : quarterTurn(turns[key]);
+      const rowWidth = (blank ? quarterTurn(turns.blank) : turn)%180 ? height : width;
+      const fontSize = 3.2, textWidthMm = textWidth(label,fontSize,400,fonts), barWidth = rowWidth - textWidthMm - 5;
+      if (barWidth < 10) throw new Error('Для ручной записи нужна более широкая панель.');
+      items.push(rotateBlock({ w:rowWidth,h:6,draw: () => [fill(style.ink,outlineText(label,0,3.5,fontSize,400,fonts)),
+        fill(style.ink,polygonRect(textWidthMm+3,4,barWidth,.3))] },turn));
+    }
+  }
+  const machineCodes = [];
+  function addCode(code, turn, name) {
+    const item=rotateBlock(code,quarterTurn(turn));
+    if (item.w>width || item.h>height) throw new Error(name+' не помещается со свободным полем. Увеличь панель или выбери более широкое место для кода.');
+    machineCodes.push({...item,draw:()=>item.draw().map(path=>{
+      if (path.color==='#ffffff') return fill(style.codePaper,path.commands,path.clip,path.evenOdd);
+      return heading.print ? {...path,paint:codeInk}:path;
+    })});
+  }
+  if (content.barcode) addCode(eanBlock(content.barcode,barcodeType),turns.barcode,'Штрихкод');
+  if (content.qr) addCode(qrBlock(content.qr),turns.qr,'QR');
+  const gap = Math.min(3, height * .035);
+  if (blank && turns.blank) {
+    const lines = [...items];
+    items.length=0;
+    const blockHeight=lines.reduce((total,row)=>total+row.h,0)+gap*Math.max(0,lines.length-1);
+    items.push(rotateBlock({ w:lines[0]?.w ?? width,h:blockHeight,draw:()=>{
+      let travelled=0;
+      return lines.flatMap(row=>{
+        const elements=row.draw().map(item=>({...item,commands:mapCommands(item.commands,(x,y)=>[x,y+travelled])}));
+        travelled+=row.h+gap;
+        return elements;
+      });
+    } },quarterTurn(turns.blank)));
+  }
+  const all = [...items,...machineCodes];
+  const total = all.reduce((sum,item) => sum + item.h, 0) + gap * Math.max(0, all.length - 1);
+  if (total > height || all.some(item => item.w > width)) throw new Error('Не хватает места. Сократи текст, выключи необязательный блок или увеличь панель.');
+  let y = center ? (height-total)/2 : Math.min(height*.08, (height-total)/3);
+  const art = [];
+  function place(item, x) {
+    art.push(...item.draw().map(item => ({ ...item, commands: mapCommands(item.commands, (u,v)=>[u+x,v+y]) })));
+    y += item.h + gap;
+  }
+  for (const item of items) place(item,center ? (width-item.w)/2 : 0);
+  if (!center) y = height - machineCodes.reduce((sum,item) => sum + item.h,0) - gap * Math.max(0,machineCodes.length-1);
+  for (const item of machineCodes) place(item,center ? (width-item.w)/2 : width-item.w);
+  return art;
+}
+
+function generatedGraphic(geometry, clip, graphic, settings) {
+  const {rotation, seed, complexity, scale, density}=settings;
+  const signature=JSON.stringify(graphic==='illustration' ? [graphic,rotation,seed,complexity] : [graphic,rotation,scale,density]);
+  let cache=generatedByGeometry.get(geometry);
+  if (cache?.signature!==signature) {
+    cache={signature,commands:new Map()};
+    generatedByGeometry.set(geometry,cache);
+  }
+  const box=bounds([{commands:clip}]);
+  const key=[box.left,box.top,box.width,box.height].join(',');
+  if (!cache.commands.has(key)) {
+    cache.commands.set(key,graphic==='illustration'
+      ? illustration(box,seed,complexity,rotation)
+      : patternCommands(graphic,box,scale,density,rotation));
+  }
+  return cache.commands.get(key);
+}
+
+export function composeArtwork(id, values, geometry, settings, parsedLogos = [], fonts = defaultFont, parsedGraphics = []) {
+  const zones=printZones(id,values,geometry);
+  const targets=graphicTargets(id,zones,geometry,values);
+  const front=zones.find(z=>z.key==='front');
+  if (!front) return { artwork:[], zones, targets, issues:[], issueZones:[] };
+
+  const palette=styles.find(style=>style.id===settings.style) ?? styles[0];
+  const config=settings.printColor??defaultPrintColor();
+  const colors=resolvePalette(config,palette,settings.color);
+  const style={...palette,...Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,outputInk(color,config)]))};
+  const side=zones.find(z=>z.key==='side'), back=zones.find(z=>z.key==='back');
+  const specialized=surfaceDirection(settings.preset,zones,style,{id,values,geometry,clip:targets[0]?.clip});
+  const direction=specialized??directionPlan(settings.preset,zones,style,{...settings,color:style.accent});
+  const info=(direction ? back : warehouse(id) ? side ?? back : back ?? side) ?? front;
+  const blank=settings.preset==='blank', codedForm=settings.preset==='warehouse-form';
+  const form=blank||codedForm;
+  const graphic=form ? 'none' : settings.pattern;
+  const coverage=graphic==='none' ? undefined :
+    targets.find(target=>target.id===settings.graphicTarget)??(direction?targets[0]:undefined);
+  const issues=[], issueZones=[], warnings=[], warningZones=[], backgrounds=[], generated=[], pasted=[], print=[], replace=new Set();
+  const activeGraphics=form ? [] : parsedGraphics.filter(item=>item.on);
+  for (const item of activeGraphics) {
+    let target=targets.find(target=>target.id===item.target);
+    if (!target) { issues.push('Выбери другую зону для файла «'+item.name+'». Эта зона недоступна на текущем размере.'); continue; }
+    if (item.bleed&&target.bleed) target={...target,clip:target.bleed};
+    const placed=placeGraphic(item,target,style);
+    const graphicBox=bounds(placed);
+    const area=bounds([{commands:target.clip}]);
+    if (graphicBox.left>=area.right || graphicBox.right<=area.left || graphicBox.top>=area.bottom || graphicBox.bottom<=area.top) {
+      issues.push('Файл «'+item.name+'» целиком вышел за пределы печати. Сбрось смещение или измени масштаб.');
+      issueZones.push({name:target.name,commands:target.clip});
+      continue;
+    }
+    for (const zone of target.zones) for (const [x,y,w,h] of zone.holes??[]) {
+      if (graphicBox.right<=x || graphicBox.left>=x+w || graphicBox.bottom<=y || graphicBox.top>=y+h) continue;
+      warnings.push(zone.name+'. Проверь «'+item.name+'» вокруг окна или выреза. Эта зона исключена из печати.');
+      warningZones.push({name:zone.name,commands:polygonRect(x,y,w,h)});
+    }
+    if (item.use==='layout') {
+      pasted.push(fill(style.paper,target.clip));
+      for (const zone of target.zones) replace.add(zone);
+    }
+    pasted.push(...placed);
+  }
+
+  function report(z, message) {
+    issues.push(z.name+'. '+message);
+    if (!issueZones.some(zone=>zone.name===z.name)) issueZones.push({name:z.name,commands:designSurface(z)});
+  }
+  if (specialized&&targets[0]) backgrounds.push(fill(style.paper,targets[0].clip));
+  function drawGraphic(clip) {
+    const commands=generatedGraphic(geometry,clip,graphic,settings);
+    if (commands.length) generated.push(fill(style.accent,commands,clip,true));
+  }
+  if (coverage) {
+    backgrounds.push(fill(style.paper,coverage.clip));
+    drawGraphic(coverage.clip);
+  }
+
+  const allowed=key=>!blank && (!codedForm||['barcode','qr'].includes(key)) && (warehouse(id)||!['batch','quantity'].includes(key));
+  const content=Object.fromEntries(fields.filter(([key])=>allowed(key)).map(([key])=>
+    [key, !settings.enabled[key] || !settings.content[key].trim() ? '' :
+      key==='qr' ? settings.content[key] : settings.content[key].normalize('NFC').trim()]));
+  const manual=form||warehouse(id)&&settings.manual;
+  const logos=form ? [] : parsedLogos.filter(logo=>logo.on);
+  const repeat=id==='abc-reel';
+  const panelTargets=new Map(targets.filter(target=>isPanel(target.id)).map(target=>[target.id,target.zones[0]]));
+  for (const [key,label] of fields) {
+    const target=settings.placements?.[key];
+    if (content[key]&&target&&!panelTargets.has(target)) issues.push(label+'. Выбранная сторона недоступна на этих размерах.');
+  }
+  for (const logo of logos) {
+    if (logo.target&&!panelTargets.has(logo.target)) issues.push('Логотип «'+logo.name+'». Выбранная сторона недоступна на этих размерах.');
+  }
+  for (const z of zones) {
+    if (replace.has(z)) continue;
+    const face=z.key==='front'||(z.key==='back'&&settings.preset==='repeat'&&warehouse(id));
+    const showInfo=z===(form ? front : info)||repeat;
+    function gets(key) {
+      const explicit=settings.placements?.[key];
+      if (explicit) return panelTargets.get(explicit)===z;
+      return key==='title' ? face || (!!direction&&!specialized&&z===back) : key==='description' ? face : showInfo;
+    }
+    const data=Object.fromEntries(Object.entries(content).filter(([key])=>gets(key)));
+    const panelLogos=logos.filter(logo=>logo.target ? panelTargets.get(logo.target)===z : face);
+    for (const [key,label,limit] of fields) {
+      if (data[key]?.trim().length>limit) {
+        report(z,label+'. Оставь не больше '+limit+' символов или выключи поле.');
+        delete data[key];
+      }
+    }
+    const hasContent=Object.values(data).some(Boolean)||panelLogos.length||(showInfo&&manual);
+    const clip=designSurface(z);
+    const panelGraphic=!coverage&&graphic!=='none'&&(z.key!=='lid'||hasContent);
+    if (clip.length && !coverage?.zones.includes(z) && (hasContent||panelGraphic)) {
+      backgrounds.push(fill(style.paper,clip));
+      if (panelGraphic) drawGraphic(clip);
+    }
+    if (!hasContent) continue;
+    let rooms = available(z,z.inset,z.holeMargin??2);
+    if (direction?.rooms.has(z) || (specialized&&(z===front||z===back))) {
+      const room=direction.rooms.get(z);
+      rooms = room&&room.w>0&&room.h>0 ? [room] : [];
+    }
+    if (id==='abc-doy-window' && face) rooms=rooms.filter(room=>z.y+room.y+room.h<=values.windowY);
+    let error = new Error('В печатной зоне мало места. Измени размеры или положение окна.');
+    let placed=false;
+    for (const room of rooms) {
+      const underGraphic=panelGraphic||coverage?.zones.includes(z);
+      const pad=underGraphic ? Math.min(3,room.w*.06,room.h*.06) : 0;
+      try {
+        const centeredWrap=z===front && ['cup-artwork','label-cone','label-cylinder','bottle-wrap','jar-wrap'].includes(id);
+        const center=!form && (centeredWrap||(!direction&&(settings.preset!=='info'||repeat)));
+        const w=room.w-2*pad, h=room.h-2*pad;
+        const placedItems=blockContent(data,panelLogos,w,h,style,center,manual&&showInfo,settings.barcodeType,
+          form&&showInfo,fonts,settings.rotations??{},{ cover:!!direction&&z===front, wrap:settings.preset==='cover-wrap'&&z===front,
+            back:!!direction&&z===back, surface:!!specialized&&z===front, scale:z===front?settings.titleScale:1, print:config.mode==='print' });
+        if (pad) print.push(fill(style.paper,mapCommands(polygonRect(room.x,room.y,room.w,room.h),(x,y)=>toWorld(z,x,y))));
+        print.push(...placedItems.map(item=>({...item,commands:mapCommands(item.commands,(x,y)=>toWorld(z,x+room.x+pad,y+room.y+pad))})));
+        placed=true;
+        break;
+      } catch (reason) { error=reason; }
+    }
+    if (!placed) report(z,error.message);
+  }
+  const authored=(graphic==='none'||settings.preset==='cover-type' ? direction?.art??[] : [])
+    .map(item=>fill(item.color,item.commands,item.clip,item.evenOdd));
+  const artwork=[...backgrounds,...authored,...generated,...pasted,...print].filter(item=>item.paint?.kind!=='none');
+  if (colors.paper.kind==='none'&&(content.barcode||content.qr)&&config.mode==='print'&&colors.codePaper.kind!=='spot') {
+    warnings.push('На прозрачном фоне проверь подложку для кодов. Если нужны белила, назначь отдельную плашку в поле «Подложка кодов».');
+  }
+  return { artwork, zones, targets, issues, issueZones, warnings:[...new Set(warnings)], warningZones, ...colorForExport(config,artwork,geometry.paths) };
+}

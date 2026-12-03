@@ -25,42 +25,55 @@
   </header>
 
   <main class="wrap workspace" id="workspace">
-    <section class="sidebar" aria-labelledby="catalog-heading">
-      <div class="catalog">
-        <div class="heading-line">
-          <h2 id="catalog-heading">Каталог</h2>
-          <span id="catalog-count" class="measure"></span>
-        </div>
-        <label class="sr-only" for="catalog-search">Поиск конструкции</label>
-        <input id="catalog-search" type="search" placeholder="Название или код" autocomplete="off">
-        <label class="sr-only" for="family-filter">Семейство упаковки</label>
-        <select id="family-filter"><option value="">Все семейства</option></select>
-        <div class="filters" id="catalog-modes" aria-label="Наличие расчёта">
-          <button type="button" class="tab" id="only-ready" aria-pressed="true">С расчётом</button>
-          <button type="button" class="tab" id="show-all" aria-pressed="false">Весь реестр</button>
-        </div>
-        <ul class="catalog-list" id="catalog-list" aria-label="Конструкции"></ul>
-      </div>
-    </section>
-
     <section class="drawing" aria-labelledby="drawing-heading">
       <div class="drawing-head">
         <h2 id="drawing-heading">Четырёхклапанный короб</h2>
         <p class="drawing-code measure" id="drawing-code"></p>
       </div>
+      <div class="artwork-mode-tabs" role="group" aria-label="Режим работы">
+        <button id="drawing-mode" class="tab" type="button" aria-pressed="true">Чистый чертёж</button>
+        <button id="fold-toggle" class="tab" type="button" aria-pressed="false" aria-controls="assembly-plane" disabled>
+          <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 5v6l-7 4-7-4V5zm0 2L4 5l4 2 4-2zm-5 4v3l4 2.3v-4zm10 0L9 8.3v4l4-2.3z"/></svg>
+          <span>Собрать 3D</span>
+        </button>
+      </div>
       <div class="stage">
         <div class="stage-tools">
-          <span class="measure">Развёртка</span>
-          <div class="zoom" aria-label="Масштаб предпросмотра">
+          <span class="measure" id="stage-mode-label">Развёртка</span>
+          <label class="sr-only" for="fold-view">Ракурс 3D</label>
+          <select class="fold-view-control" id="fold-view" aria-label="Ракурс 3D" hidden>
+            <option value="perspective">Под углом</option>
+            <option value="front">Лицевая сторона</option>
+            <option value="back">Оборот</option>
+            <option value="top">Сверху</option>
+            <option value="seam" hidden>Область стыка</option>
+            <option value="custom" hidden>Свой ракурс</option>
+          </select>
+          <div class="zoom" role="group" aria-label="Вид развёртки">
+            <button type="button" id="preview-annotations" aria-pressed="true" aria-controls="drawing-plane" title="Размерные линии и названия сторон">Пометки</button>
             <button type="button" id="zoom-out" aria-label="Уменьшить"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7h10v2H3z"/></svg></button>
             <button type="button" id="zoom-fit">По листу</button>
             <button type="button" id="zoom-in" aria-label="Увеличить"><svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3h2v4h4v2H9v4H7V9H3V7h4z"/></svg></button>
           </div>
         </div>
         <div class="artwork-plane" id="drawing-plane"></div>
+        <div class="assembly-plane" id="assembly-plane" hidden></div>
         <div class="stage-foot">
           <div class="legend" id="legend" aria-label="Линии чертежа"></div>
           <output class="measure" id="drawing-size"></output>
+        </div>
+        <div class="assembly-bar" id="assembly-bar" hidden>
+          <div class="assembly-actions">
+            <button type="button" class="button button-outline" id="fold-prev" aria-label="Предыдущий шаг">Назад</button>
+            <button type="button" class="button button-outline" id="fold-play">Собрать</button>
+            <button type="button" class="button button-outline" id="fold-next" aria-label="Следующий шаг">Дальше</button>
+            <button type="button" class="button button-outline" id="fold-rotate">Повернуть вид</button>
+          </div>
+          <div class="fold-progress">
+            <p class="measure" id="fold-step" role="status"></p>
+            <input id="fold-progress" type="range" min="0" max="1" value="0" aria-label="Шаг сборки">
+          </div>
+          <p id="fold-note"></p>
         </div>
       </div>
       <div class="drawing-meta">
@@ -68,29 +81,229 @@
         <a id="drawing-source" target="_blank" rel="noopener noreferrer" hidden>Источник</a>
       </div>
       <button class="button button-outline" id="card-import" type="button" hidden>Загрузить SVG поставщика</button>
-      <p id="error" class="message error" role="alert" hidden></p>
       <div class="downloads">
         <div class="export-title">
           <h3>Экспорт 1:1</h3>
           <label><input id="include-guides" type="checkbox" checked> Со служебными линиями</label>
+          <label><input id="include-dimensions" type="checkbox"> Размеры в файле</label>
+          <button id="export-contents" class="text-button" type="button" aria-haspopup="dialog">Состав файла</button>
         </div>
         <div class="download-buttons">
           <button class="button" id="download-svg" type="button">Скачать SVG <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7h2v2H9v2H7v-2H5V8h2zM1 10h2v4h10v-4h2v6H1z"/></svg></button>
           <button class="button button-outline" id="download-pdf" type="button">Скачать PDF <svg class="pixel-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v7h2v2H9v2H7v-2H5V8h2zM1 10h2v4h10v-4h2v6H1z"/></svg></button>
         </div>
       </div>
-    </section>
-    <section class="parameters" id="parameter-panel" aria-labelledby="parameters-heading">
-      <div class="heading-line">
-        <h2 id="parameters-heading">Размеры</h2>
-        <span class="measure">мм</span>
-      </div>
-      <form id="parameters" novalidate></form>
-      <div class="parameters-actions">
-        <button class="text-button" id="reset" type="button">Сбросить размеры</button>
-        <button class="text-button" id="save-preset" type="button">Сохранить</button>
+      <div class="drawing-diagnostics">
+        <p id="error" role="alert" hidden></p>
+        <p id="artwork-issues" role="status" hidden></p>
       </div>
     </section>
+    <aside class="workspace-inspector" aria-label="Настройки вьюпорта">
+      <nav class="inspector-tabs" aria-label="Панели настроек">
+        <button type="button" id="catalog-tab" class="tab" aria-pressed="true" aria-controls="catalog-panel">Каталог</button>
+        <button type="button" id="dimensions-tab" class="tab" aria-pressed="false" aria-controls="parameter-panel">Размеры</button>
+        <button type="button" id="artwork-mode" class="tab" aria-pressed="false" aria-controls="artwork-settings">Оформление</button>
+      </nav>
+      <div class="inspector-body" id="inspector-body" data-panel="catalog">
+        <section class="sidebar" id="catalog-panel" aria-labelledby="catalog-heading">
+          <div class="catalog">
+            <div class="heading-line">
+              <h2 id="catalog-heading">Каталог</h2>
+              <span id="catalog-count" class="measure"></span>
+            </div>
+            <label class="sr-only" for="catalog-search">Поиск конструкции</label>
+            <input id="catalog-search" type="search" placeholder="Название или код" autocomplete="off">
+            <details class="catalog-subjects" id="catalog-subjects" open>
+              <summary id="catalog-subject-name">Что оформляем?</summary>
+              <div id="catalog-subject-buttons" class="catalog-subject-buttons" role="group" aria-label="Виды упаковки"></div>
+            </details>
+            <p class="catalog-subject-hint" id="catalog-subject-hint" hidden></p>
+            <label class="sr-only" for="family-filter">Семейство упаковки</label>
+            <select id="family-filter"><option value="">Все семейства</option></select>
+            <div class="filters" id="catalog-modes" aria-label="Наличие расчёта">
+              <button type="button" class="tab" id="only-ready" aria-pressed="true">С расчётом</button>
+              <button type="button" class="tab" id="show-all" aria-pressed="false">Весь реестр</button>
+            </div>
+            <ul class="catalog-list" id="catalog-list" aria-label="Конструкции"></ul>
+          </div>
+        </section>
+        <section class="parameters" id="parameter-panel" aria-labelledby="parameters-heading">
+          <div class="heading-line">
+            <h2 id="parameters-heading">Размеры</h2>
+            <span class="measure">мм</span>
+          </div>
+          <details class="vessel-measurement" id="vessel-measurement" hidden>
+            <summary>Как измерить тару</summary>
+            <svg viewBox="0 0 260 155" role="img" aria-label="Диаметр измеряют поперёк ровной стенки. Этикетка начинается выше дна и заканчивается до плеча или крышки.">
+              <g fill="none" stroke="currentColor">
+                <path id="vessel-outline" d="M66 138V53l20-22V16h34v15l20 22v85z"/>
+                <path id="vessel-cap" d="M83 16V4h40v12z"/>
+                <path stroke-dasharray="4 3" d="M66 53h74M66 138h74"/>
+                <rect x="66" y="71" width="74" height="43" fill="#ededed"/>
+                <path d="M66 92h74m-68-4-6 4 6 4m62-8 6 4-6 4M57 53H47v85h10M145 71h10v43h-10m0 0h10v24h-10"/>
+              </g>
+              <g fill="currentColor" font-size="12">
+                <text x="77" y="85">Диаметр</text>
+                <text x="160" y="96">Высота этикетки</text>
+                <text x="160" y="130">От дна</text>
+                <text x="10" y="126" transform="rotate(-90 10 126)">Прямая стенка</text>
+              </g>
+            </svg>
+          </details>
+          <form id="parameters" novalidate></form>
+          <div class="parameters-actions">
+            <button class="text-button" id="reset" type="button">Сбросить размеры</button>
+            <button class="text-button" id="save-preset" type="button">Сохранить</button>
+          </div>
+        </section>
+        <section id="artwork-settings" class="artwork-settings" aria-label="Настройки оформления" hidden>
+          <div class="art-project">
+            <button type="button" class="button button-outline" id="open-artwork-project">Открыть проект</button>
+            <button type="button" class="button" id="save-artwork-project">Скачать проект</button>
+            <input type="file" id="artwork-project-file" accept=".json,application/json" hidden>
+          </div>
+        <label class="art-style" id="artwork-focus-field" hidden>Область предпросмотра
+          <select id="artwork-focus"><option value="">Вся развёртка</option></select>
+        </label>
+          <p id="artwork-partition-note" hidden>Внутренняя перегородка остаётся чистой. В проекте сохранится её конструкция и размеры.</p>
+          <div id="artwork-design-controls">
+            <div class="art-choices-row">
+              <fieldset>
+                <legend>Композиция</legend>
+                <div id="artwork-presets" class="art-choices"></div>
+              </fieldset>
+              <label class="art-style">Палитра
+                <select id="artwork-style"></select>
+              </label>
+              <label class="art-style" id="artwork-title-scale-field" hidden>Размер названия
+                <select id="artwork-title-scale"><option value=".8">Компактный</option><option value="1">Обычный</option><option value="1.25">Крупный</option></select>
+              </label>
+            </div>
+            <div class="art-choices-row">
+              <label class="art-style">Типографическая роль
+                <select id="artwork-font-role"><option value="font">Название</option><option value="bodyFont">Основной текст</option></select>
+              </label>
+              <label class="art-style">Категория шрифта
+                <select id="artwork-font-category"><option value="">Все категории</option></select>
+              </label>
+              <div class="art-style font-field">
+                <div class="font-caption">
+                  <label for="artwork-font">Шрифт Google Fonts</label>
+                  <span id="artwork-font-note" class="font-note" hidden>Есть пропуски</span>
+                </div>
+                <button class="font-trigger" id="artwork-font" type="button" popovertarget="font-picker" aria-describedby="artwork-font-note">
+                  <span id="font-current">Noto Sans</span>
+                </button>
+                <div id="font-picker" class="font-picker" popover>
+                  <input id="font-search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию шрифта" autocomplete="off" autofocus>
+                  <div id="font-options" class="font-options" role="group" aria-label="Кириллические гарнитуры Google Fonts"></div>
+                  <a class="font-licenses" href="./artwork-font-licenses.txt" target="_blank" rel="noopener">Источники и лицензии</a>
+                </div>
+              </div>
+            </div>
+            <label class="art-switch"><input type="checkbox" id="artwork-tech" checked> Показать технические линии и стороны</label>
+            <ul id="artwork-zones" class="artwork-zones" aria-label="Стороны упаковки"></ul>
+            <p id="artwork-blank-note" class="art-note" hidden>На бланке будут «Наименование», «Партия» и «Количество» с пустыми линейками.</p>
+            <div id="artwork-blank-turn" hidden></div>
+            <details id="artwork-colors">
+              <summary>Цвет и печать</summary>
+              <label class="art-style">Назначение
+                <select id="color-mode"><option value="rgb">Для экрана · RGB</option><option value="print">CMYK и плашки</option></select>
+              </label>
+              <fieldset>
+                <legend>Цвета макета</legend>
+                <label class="art-style">Что окрашиваем
+                  <select id="color-design-role"></select>
+                </label>
+                <div id="color-design-ink" class="ink-editor"></div>
+              </fieldset>
+              <div id="color-production" hidden>
+                <fieldset>
+                  <legend>Условия печати</legend>
+                  <label class="art-style">Сценарий печати
+                    <select id="color-condition"></select>
+                  </label>
+                  <label class="art-style">Файл профиля CMYK ICC
+                    <input type="file" id="color-profile-file" accept=".icc,.icm,application/vnd.iccprofile">
+                  </label>
+                  <div class="color-profile-status">
+                    <output id="color-profile-name"></output>
+                    <button class="text-button" type="button" id="color-profile-remove" disabled>Убрать</button>
+                  </div>
+                  <p class="art-note">Профиль записывается в PDF. Значения красок сохраняются без пересчёта.</p>
+                  <a class="art-color-link" href="https://eci.org/doku.php_id=en_downloads.html" target="_blank" rel="noopener noreferrer">Профили ECI</a>
+                </fieldset>
+                <fieldset id="color-technical-field">
+                  <legend>Технологические краски</legend>
+                  <label class="art-style">Слой
+                    <select id="color-technical-role"></select>
+                  </label>
+                  <label class="art-style">Имя слоя в файле
+                    <input type="text" id="color-layer-name" maxlength="80">
+                  </label>
+                  <label class="art-style">Обводка в файле, мм
+                    <input type="number" id="color-layer-width" min="0.02" max="2" step="any" placeholder="Из шаблона">
+                  </label>
+                  <div id="color-technical-ink" class="ink-editor"></div>
+                  <label class="art-switch"><input id="color-overprint" type="checkbox"> Печатать поверх других красок</label>
+                </fieldset>
+                <div class="color-preset-actions">
+                  <button class="text-button" type="button" id="color-preset-save">Скачать настройки печати</button>
+                  <button class="text-button" type="button" id="color-preset-open">Открыть настройки печати</button>
+                  <input type="file" id="color-preset-file" accept=".json,application/json" hidden>
+                </div>
+              </div>
+              <p class="art-note color-feedback" id="color-feedback" role="status"></p>
+            </details>
+            <div id="artwork-printed-inputs">
+            <fieldset>
+              <legend>Данные для печати</legend>
+              <p class="art-note">Пустые поля не печатаются. Укажи только проверенные данные.</p>
+              <div id="artwork-fields" class="art-fields"></div>
+              <details id="artwork-placement">
+                <summary>Размещение по сторонам</summary>
+                <div id="artwork-placement-fields"></div>
+              </details>
+              <label class="art-style art-barcode-type">Тип штрихкода
+                <select id="artwork-barcode-type"><option value="ean13">EAN-13</option><option value="ean8">EAN-8</option></select>
+              </label>
+              <label class="art-switch" id="artwork-warehouse"><input type="checkbox" id="artwork-manual"> Добавить пустые линейки для партии и количества</label>
+            </fieldset>
+            <fieldset>
+              <legend>Логотипы</legend>
+              <p class="art-note">До трёх SVG с контурами и заливкой. Для печати используется цвет текста выбранного стиля.</p>
+              <label for="artwork-logo-file" class="sr-only">Загрузить SVG-логотипы</label>
+              <input type="file" id="artwork-logo-file" accept=".svg,image/svg+xml" multiple>
+              <ul id="artwork-logos"></ul>
+            </fieldset>
+            <details>
+              <summary>Узор и иллюстрация</summary>
+              <div id="artwork-patterns" class="art-choices"></div>
+              <div id="artwork-pattern-values" class="art-graphic-values" hidden>
+                <label class="art-style" id="artwork-graphic-target-field">Область графики
+                  <select id="artwork-graphic-target"></select>
+                </label>
+                <label data-graphic="pattern">Масштаб <input name="scale" type="number" min=".6" max="2.5" step=".1"></label>
+                <label data-graphic="pattern">Плотность <input name="density" type="number" min=".5" max="1.5" step=".1"></label>
+                <label>Поворот, ° <input name="rotation" type="number" min="0" max="359" step="1"></label>
+                <button type="button" class="button button-outline" id="artwork-graphic-turn">Ещё 90°</button>
+                <label data-graphic="illustration">Номер рисунка <input name="seed" type="number" min="0" max="999999" step="1"></label>
+                <label data-graphic="illustration">Сложность <input name="complexity" type="number" min="0" max="1" step=".1"></label>
+                <label>Цвет графики <input id="artwork-color" type="color"></label>
+              </div>
+            </details>
+            <details id="artwork-image-panel">
+              <summary>Своя графика и макет</summary>
+              <p class="art-note">Загрузи SVG с контурами и сплошными заливками. Текст переведи в кривые. Сервис обрежет графику по печатной зоне. Проверка текста и кодов внутри файла остаётся за автором.</p>
+              <label for="artwork-image-file" class="sr-only">Загрузить авторскую графику SVG</label>
+              <input id="artwork-image-file" type="file" accept=".svg,image/svg+xml" multiple>
+              <div id="artwork-images"></div>
+            </details>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
   </main>
 
   <footer class="wrap footer">
@@ -98,6 +311,19 @@
     <p>«Разворот»</p>
   </footer>
 
+  <dialog id="export-dialog" aria-labelledby="export-heading">
+    <form method="dialog" class="dialog-close"><button type="submit" class="text-button">Закрыть</button></form>
+    <h2 id="export-heading">Состав файла</h2>
+    <div class="export-content-choices">
+      <label class="art-switch"><input id="include-artwork" type="checkbox" checked> Оформление</label>
+      <label class="art-switch"><input id="include-structure" type="checkbox" checked> Чертёж</label>
+      <label class="art-switch"><input id="export-include-guides" type="checkbox" checked> Служебные линии</label>
+      <label class="art-switch"><input id="export-include-dimensions" type="checkbox"> Размеры</label>
+    </div>
+    <p class="measure" id="export-page-size"></p>
+    <ul class="export-content-layers" id="export-layer-list"></ul>
+    <p id="export-ink-list"></p>
+  </dialog>
   <dialog id="presets-dialog">
     <form method="dialog" class="dialog-close"><button type="submit" class="text-button">Закрыть</button></form>
     <h2>Мои размеры</h2>

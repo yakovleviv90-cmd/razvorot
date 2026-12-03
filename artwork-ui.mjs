@@ -1,0 +1,703 @@
+import { activeTemplates, validPreset } from './catalog-items.mjs';
+import { artworkVersion, composeArtwork, defaultArtwork, fields, presetsFor, styles, validateArtwork, warehouse } from './artwork.mjs';
+import { patterns, patternCommands } from './artwork-patterns.mjs';
+import { artworkFont, cyrillicFonts, defaultFont, fontCategories, googleFonts } from './artwork-fonts.mjs';
+import { importGraphic, importLogo } from './supplier-svg.mjs';
+import { pathData } from './export.mjs';
+import { setupColorEditor } from './print-color-ui.mjs';
+import { projectLimit } from './print-color.mjs';
+
+const $ = id => document.getElementById(id);
+const svgNS = 'http://www.w3.org/2000/svg';
+const previewPathStrings = new WeakMap();
+
+function dom(tag, properties = {}) {
+  return Object.assign(document.createElement(tag), properties);
+}
+
+function vector(tag, attributes) {
+  const element = document.createElementNS(svgNS, tag);
+  for (const [key,value] of Object.entries(attributes)) element.setAttribute(key,value);
+  return element;
+}
+
+function turnButton(label, angle) {
+  const button = dom('button',{type:'button',className:'art-turn'});
+  const icon = vector('svg',{viewBox:'0 0 16 16','aria-hidden':'true'});
+  icon.append(vector('path',{d:'M7 2h4v2h2v2h2v4h-2V6h-2V4H7v2h3L6 10 2 6h3V4h2zM3 9h2v3h3v2H5v-2H3z',fill:'currentColor'}));
+  button.append(icon,document.createTextNode(''));
+  button.dataset.turnLabel=label;
+  showTurn(button,angle);
+  return button;
+}
+
+function showTurn(button,angle) {
+  button.lastChild.textContent=angle+'°';
+  button.setAttribute('aria-label','Повернуть на 90°. '+button.dataset.turnLabel+'. Сейчас '+angle+'°.');
+  button.title=button.getAttribute('aria-label');
+}
+
+function thumbnail(id) {
+  const image = vector('svg',{viewBox:'0 0 42 23','aria-hidden':'true'});
+  if (id === 'none') return image;
+  if (id === 'illustration') image.append(vector('path', {d:'M8 16l8-6 7 3 6-7 5 10z',fill:'currentColor'}));
+  else image.append(vector('path',{d:pathData(patternCommands(id,{left:0,top:0,width:42,height:23},1,1,0)),fill:'currentColor','fill-rule':'evenodd'}));
+  return image;
+}
+
+function previewPathData(commands) {
+  if (!previewPathStrings.has(commands)) previewPathStrings.set(commands,pathData(commands));
+  return previewPathStrings.get(commands);
+}
+
+export function paintArtwork(root, artwork, prefix = 'preview-art') {
+  const clips = new Map(), definitions = vector('defs',{}), layer = vector('g',{'data-artwork':'true'});
+  for (const item of artwork) {
+    const path = vector('path',{fill:item.color,d:previewPathData(item.commands),'fill-rule':item.evenOdd ? 'evenodd' : 'nonzero'});
+    if (item.clip) {
+      if (!clips.has(item.clip)) {
+        const id = prefix + '-clip-' + clips.size;
+        const clip = vector('clipPath',{id});
+        clip.append(vector('path',{d:previewPathData(item.clip)}));
+        definitions.append(clip);
+        clips.set(item.clip,id);
+      }
+      path.setAttribute('clip-path','url(#'+clips.get(item.clip)+')');
+    }
+    layer.append(path);
+  }
+  root.append(definitions,layer);
+}
+
+export function setupArtworkEditor({ update, select, getValues, getValidValues, applyDraft, download, notify }) {
+  const projects = new Map();
+  let active, enabled = false, dock = 'catalog';
+  const panel = $('artwork-settings'), fieldPanel = $('artwork-fields');
+  const picker = $('font-picker'), fontOptions = $('font-options'), fontSearch = $('font-search');
+  const fontRole=$('artwork-font-role');
+  const fontById=id=>googleFonts.find(font=>font.id===id);
+  const sameFont={id:'',name:'Как у названия'};
+  let previews = {}, previewsLoading, targets = [], targetSignature = '';
+  const get = () => projects.get(active.id);
+  const colorEditor=setupColorEditor({get,update,notify,download,palette:()=>styles.find(style=>style.id===get().style)});
+
+  function displayMode() {
+    if (!active?.make) dock='catalog';
+    if (dock !== 'artwork' && picker.matches(':popover-open')) picker.hidePopover();
+    panel.hidden = !active?.make;
+    $('workspace').dataset.mode = enabled ? 'artwork' : 'drawing';
+    $('artwork-mode').disabled = $('dimensions-tab').disabled = !active?.make;
+    $('drawing-mode').setAttribute('aria-pressed',String(!enabled));
+    $('inspector-body').dataset.panel=dock;
+    for (const [id,name] of [['catalog-tab','catalog'],['dimensions-tab','dimensions'],['artwork-mode','artwork']]) {
+      $(id).setAttribute('aria-pressed',String(dock===name));
+    }
+  }
+
+  function renderChoices() {
+    const state = get();
+    const variants = presetsFor(active.id);
+    $('artwork-presets').replaceChildren(...variants.map(({ id,name }) => {
+      const button = dom('button',{ type:'button',className:'art-choice',textContent:' '+name });
+      const structure = vector('svg',{viewBox:'0 0 32 19','aria-hidden':'true'});
+      structure.append(vector('rect',{x:1,y:1,width:30,height:17,fill:'none',stroke:'currentColor'}));
+      structure.append(vector('path',{d:id === 'info' ? 'M4 5h12v2H4z M4 10h10v2H4z M20 5h8v8h-8z' : 'M11 5h10v4H11z M6 12h20v2H6z',fill:'currentColor'}));
+      button.prepend(structure);
+      button.dataset.preset = id;
+      button.setAttribute('aria-pressed',String(id === state.preset));
+      return button;
+    }));
+    $('artwork-style').replaceChildren(...styles.map(style => dom('option',{ value:style.id,textContent:style.name })));
+    $('artwork-style').value = state.style;
+    $('artwork-title-scale').value = String(state.titleScale).replace(/^0\./,'.');
+    renderSelectedFont();
+    $('artwork-tech').checked = state.showTech;
+    $('artwork-manual').checked = state.manual;
+    $('artwork-warehouse').hidden = !warehouse(active.id);
+    $('artwork-barcode-type').value = state.barcodeType;
+    for (const parameter of $('artwork-pattern-values').querySelectorAll('input')) {
+      parameter.value = parameter.type === 'color' ? state.color || styles.find(style => style.id === state.style).accent : state[parameter.name];
+    }
+    updatePattern();
+    updatePresetFields();
+  }
+
+  function fontName(font) { return font.outlineName??font.name; }
+
+  function fontLabel(container, font) {
+    const data = previews[font.id];
+    if (!data) { container.textContent = fontName(font); return; }
+    container.replaceChildren(dom('img', { alt:'', width:248, height:27,
+      loading:container.id === 'font-current' ? 'eager' : 'lazy', decoding:'async',
+      src:'data:image/png;base64,' + data }));
+  }
+
+  function renderFontOptions() {
+    const category = $('artwork-font-category').value;
+    const selected=get()[fontRole.value];
+    const query = fontSearch.value.trim().toLowerCase();
+    const available = cyrillicFonts.filter(font => (!category || font.category === category)
+      && (font.name.toLowerCase().includes(query)||fontName(font).toLowerCase().includes(query)));
+    if (fontRole.value==='bodyFont'&&!query) available.unshift(sameFont);
+    fontOptions.replaceChildren(...available.map((font, index) => {
+      const row = dom('button', { type:'button', className:'font-option', tabIndex:index === 0 ? 0 : -1 });
+      row.dataset.font = font.id;
+      const source=font.outlineName ? 'Основа · '+font.name : '';
+      row.setAttribute('aria-label', fontName(font) + (source ? '. '+source : '') + (font.missing ? '. Часть русских букв отсутствует.' : ''));
+      row.setAttribute('aria-pressed', String(font.id === selected));
+      const label = dom('span', { className:'font-label' });
+      fontLabel(label, font);
+      row.append(label);
+      if (source) row.append(dom('small',{className:'font-source',textContent:source}));
+      return row;
+    }));
+    if (!available.length) fontOptions.append(dom('p', { className:'no-results', textContent:'Шрифты не найдены.' }));
+    fontOptions.scrollTop = 0;
+  }
+
+  function renderSelectedFont() {
+    const state=get();
+    const font=fontById(state[fontRole.value]||state.font);
+    const inherited=fontRole.value==='bodyFont'&&!state.bodyFont;
+    fontLabel($('font-current'),font);
+    $('artwork-font').dataset.font=font.id;
+    $('artwork-font').dataset.inherited=String(inherited);
+    $('artwork-font').setAttribute('aria-label','Шрифт Google Fonts. '+fontName(font)+(inherited?'. Как у названия.':''));
+    $('artwork-font').title=font.outlineName ? 'Основа · '+font.name : '';
+    const note = $('artwork-font-note');
+    note.title = font.missing ? 'Отсутствуют буквы: ' + font.missing : '';
+    note.setAttribute('aria-label', note.title);
+    note.hidden = !font.missing;
+    if (font.missing) $('artwork-font').setAttribute('aria-describedby', note.id);
+    else $('artwork-font').removeAttribute('aria-describedby');
+    previewsLoading ??= import('./artwork-font-previews.mjs').then(({default: data}) => {
+      previews = data;
+      if (!active?.make) return;
+      const chosen=fontById(get()[fontRole.value]||get().font);
+      fontLabel($('font-current'),chosen);
+      for (const row of fontOptions.querySelectorAll('button[data-font]')) {
+        fontLabel(row.firstElementChild,fontById(row.dataset.font)??sameFont);
+      }
+    }).catch(() => { /* Keep the names available if a thumbnail cannot be loaded. */ });
+  }
+
+  for (const [value,name] of fontCategories) $('artwork-font-category').append(dom('option',{value,textContent:name}));
+  fontRole.addEventListener('change', renderSelectedFont);
+  $('artwork-font-category').addEventListener('change', () => {
+    if (picker.matches(':popover-open')) renderFontOptions();
+  });
+  picker.addEventListener('beforetoggle', event => {
+    if (event.newState === 'open') { fontSearch.value = ''; renderFontOptions(); }
+  });
+  fontSearch.addEventListener('input', renderFontOptions);
+  picker.addEventListener('keydown', event => {
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    const focused = event.target.closest('.font-option');
+    const next = focused
+      ? (event.key === 'ArrowDown' ? focused.nextElementSibling : focused.previousElementSibling ?? fontSearch)
+      : fontOptions.querySelector('.font-option');
+    if (!next?.matches('button, input')) return;
+    event.preventDefault();
+    if (next !== fontSearch) {
+      fontOptions.querySelector('button[tabindex="0"]')?.setAttribute('tabindex', '-1');
+      next.tabIndex = 0;
+    }
+    next.focus();
+  });
+  fontOptions.addEventListener('click', async event => {
+    const row = event.target.closest('button[data-font]');
+    if (!row) return;
+    const chosen=row.dataset.font, role=fontRole.value, token=Symbol(), state=get();
+    picker.hidePopover();
+    $('artwork-font').focus({preventScroll:true});
+    const pending=state.pendingFonts??=new Map();
+    if (chosen===state[role]&&!pending.has(role)) return;
+    pending.set(role,token);
+    update();
+    try {
+      const outlines=chosen ? await artworkFont(chosen) : undefined;
+      if (pending.get(role)!==token) return;
+      pending.delete(role);
+      state[role]=chosen;
+      state[role==='font'?'fontOutlines':'bodyOutlines']=outlines;
+      if (state===get()) { renderSelectedFont(); update(); }
+    } catch {
+      if (pending.get(role)===token) {
+        pending.delete(role);
+        if (state===get()) { renderSelectedFont(); notify('Не удалось открыть выбранный шрифт.'); update(); }
+      }
+    }
+  });
+
+  function updatePresetFields() {
+    const {preset}=get();
+    const form=preset==='blank'||preset==='warehouse-form';
+    $('artwork-printed-inputs').hidden=preset==='blank';
+    $('artwork-printed-inputs').toggleAttribute('data-coded-form',preset==='warehouse-form');
+    if (targets.length) renderPlacements();
+    $('artwork-blank-note').hidden=!form;
+    $('artwork-blank-turn').hidden=!form;
+    $('artwork-title-scale-field').hidden=!['cover-type','cover-wrap','cup-orbit','pouch-story'].includes(preset);
+    $('artwork-image-panel').hidden=form;
+    $('artwork-blank-turn').replaceChildren(turnButton('Бланк',get().rotations.blank));
+  }
+
+  function updatePattern() {
+    const state = get();
+    for (const button of $('artwork-patterns').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed',String(button.dataset.pattern === state.pattern));
+    }
+    $('artwork-pattern-values').hidden = state.pattern === 'none';
+    for (const el of $('artwork-pattern-values').querySelectorAll('[data-graphic]')) {
+      el.hidden = el.dataset.graphic !== (state.pattern === 'illustration' ? 'illustration' : 'pattern');
+    }
+  }
+
+  function renderFields() {
+    const state = get();
+    fieldPanel.replaceChildren(...fields.filter(([key]) => warehouse(active.id) || !['batch','quantity'].includes(key))
+      .map(([key,title,limit]) => {
+        const id = 'artwork-field-' + key;
+        const toggle = dom('input',{type:'checkbox',checked:state.enabled[key]});
+        toggle.dataset.enabled = key;
+        const label = dom('label',{htmlFor:id,textContent:title});
+        const wrap = dom('div',{className:'art-field'});
+        const line = dom('div',{className:'art-field-heading'});
+        const visible = dom('label',{className:'art-switch'});
+        visible.append(toggle,document.createTextNode(' Печатать'));
+        const turn=turnButton(title,state.rotations[key]);
+        turn.dataset.turnField=key;
+        line.append(label,visible,turn);
+        const multiline = ['description','details','qr'].includes(key);
+        const input = dom(multiline ? 'textarea' : 'input',{id,value:state.content[key],disabled:!state.enabled[key]});
+        const limitLabel = dom('small',{id:id+'-limit',className:'art-note',textContent:'До '+limit+' символов'});
+        input.setAttribute('aria-describedby',limitLabel.id);
+        if (key === 'barcode') input.inputMode = 'numeric';
+        input.dataset.content = key;
+        input.placeholder = 'Можно оставить пустым';
+        wrap.dataset.field=key;
+        wrap.append(line,input,limitLabel);
+        return wrap;
+      }));
+  }
+
+  function renderLogos() {
+    const state = get();
+    $('artwork-logos').replaceChildren(...state.logos.map((logo,index) => {
+      const row = dom('li');
+      const toggle = dom('input',{ type:'checkbox',checked:logo.on });
+      toggle.dataset.logoOn = index;
+      const label = dom('label',{className:'art-switch'});
+      label.append(toggle,document.createTextNode(' '+logo.name));
+      const remove = dom('button',{type:'button',className:'text-button',textContent:'Убрать'});
+      remove.dataset.logoRemove = index;
+      const turn=turnButton(logo.name,logo.turn ?? 0);
+      turn.dataset.turnLogo=index;
+      const actions=dom('div',{className:'art-image-actions'});
+      actions.append(label,turn,remove);
+      row.append(actions);
+      if (targets.filter(target=>target.id.startsWith('panel:')).length>1) {
+        const placement=dom('label',{className:'art-style',textContent:'Сторона'});
+        const input=dom('select',{name:'logo-target'});
+        input.dataset.logoIndex=index;
+        input.append(...placementOptions(logo.target));
+        input.value=logo.target??'';
+        placement.append(input); row.append(placement);
+      }
+      return row;
+    }));
+    $('artwork-logo-file').disabled = state.logos.length >= 3;
+  }
+
+  const imageField = $('artwork-images'), imageInput = $('artwork-image-file');
+  function option(value,textContent) { return dom('option',{value,textContent}); }
+
+  function placementOptions(value) {
+    const zones=targets.filter(target=>target.id.startsWith('panel:'));
+    const result=[option('','По композиции'),...zones.map(target=>option(target.id,target.name))];
+    if (value&&!zones.some(target=>target.id===value)) result.push(option(value,'Сторона пока недоступна'));
+    return result;
+  }
+
+  function renderPlacements() {
+    const state=get();
+    const available=targets.filter(target=>target.id.startsWith('panel:')).length>1;
+    const group=$('artwork-placement-fields');
+    $('artwork-placement').hidden=!available;
+    const shown=fields.filter(([key])=>state.preset==='warehouse-form'
+      ? ['barcode','qr'].includes(key) : warehouse(active.id)||!['batch','quantity'].includes(key));
+    group.replaceChildren(...(available?shown:[]).map(([key,title])=>{
+      const label=dom('label',{className:'art-style',textContent:title});
+      const select=dom('select',{name:key});
+      select.append(...placementOptions(state.placements[key]));
+      select.value=state.placements[key]??'';
+      label.append(select);
+      return label;
+    }));
+  }
+
+  $('artwork-placement-fields').addEventListener('change',event=>{
+    const {name,value}=event.target;
+    if (value) get().placements[name]=value;
+    else delete get().placements[name];
+    update();
+  });
+
+  function targetOptions(value, automatic = false) {
+    const options=targets.map(target=>option(target.id,target.name));
+    if (automatic) options.unshift(option('','По сторонам отдельно'));
+    if (value && !targets.some(target=>target.id===value)) options.unshift(option(value,'Зона пока недоступна'));
+    return options;
+  }
+
+  function renderImages() {
+    const state=get();
+    imageInput.disabled=state.graphics.length>=3;
+    $('artwork-image-panel').open ||= state.graphics.length>0;
+    imageField.replaceChildren(...state.graphics.map((image,index) => {
+      const row=dom('fieldset',{className:'art-image'});
+      row.dataset.image=index;
+      const title=dom('legend',{textContent:image.name});
+      const actions=dom('div',{className:'art-image-actions'});
+      const toggle=dom('input',{type:'checkbox',checked:image.on});
+      toggle.name='on';
+      const visible=dom('label',{className:'art-switch'});
+      visible.append(toggle,document.createTextNode(' Печатать'));
+      const turn=turnButton(image.name,image.turn);
+      turn.dataset.imageAction='turn';
+      const remove=dom('button',{type:'button',className:'text-button',textContent:'Убрать'});
+      remove.dataset.imageAction='remove';
+      actions.append(visible,turn,remove);
+      const controls=dom('div',{className:'art-graphic-values'});
+      function field(name,value,label,choices) {
+        const wrap=dom('label',{className:'art-style',textContent:label});
+        const input=dom(choices ? 'select' : 'input',{name});
+        if (choices) input.append(...choices);
+        else {
+          input.type='number'; input.min=name==='scale'?.6:-100; input.max=name==='scale'?2.5:100; input.step='any';
+        }
+        input.value=value;
+        wrap.append(input); controls.append(wrap);
+      }
+      field('target',image.target,'Куда нанести',targetOptions(image.target));
+      field('use',image.use,'Как использовать',[option('art','Графика под текстом'),option('layout','Готовый макет')]);
+      field('fit',image.fit,'Кадрирование',[option('contain','Поместить целиком'),option('cover','Заполнить область')]);
+      field('scale',image.scale,'Масштаб');
+      field('x',image.x,'По горизонтали, %');
+      field('y',image.y,'По вертикали, %');
+      if (targets.some(target=>target.bleed)) {
+        const label=dom('label',{className:'art-switch'});
+        const input=dom('input',{name:'bleed',type:'checkbox',checked:image.bleed,
+          disabled:!targets.find(target=>target.id===image.target)?.bleed});
+        label.append(input,document.createTextNode(' Довести фон до вылета'));
+        controls.append(label);
+      }
+      field('colorMode',image.colorMode??'source','Цвет файла',[
+        option('source','Оригинальные цвета SVG'),option('ink','Всё краской текста'),option('accent','Всё краской графики'),option('paper','Всё краской фона'),
+      ]);
+      const colors=[...new Set(image.geometry.paths.map(path=>path.color))];
+      if (colors.length>1&&colors.length<=12) {
+        const map=dom('details',{className:'art-image-colors'});
+        map.append(dom('summary',{textContent:'Назначить краску отдельному цвету'}));
+        for (const hex of colors) {
+          const label=dom('label',{className:'art-style'});
+          const swatch=dom('input',{type:'color',value:hex,disabled:true});
+          label.append(swatch,document.createTextNode(hex.toUpperCase()));
+          const select=dom('select',{name:'map:'+hex});
+          select.append(option('','Как в режиме файла'),option('ink','Краска текста'),option('accent','Краска графики'),option('paper','Краска фона'));
+          select.value=image.colorMap?.[hex]??'';
+          label.append(select); map.append(label);
+        }
+        controls.append(map);
+      }
+      row.append(title,actions,controls);
+      return row;
+    }));
+  }
+
+  imageInput.addEventListener('change',async event => {
+    const state=get(), files=[...event.target.files];
+    event.target.value='';
+    try {
+      if (state.graphics.length+files.length>3) throw new RangeError('Можно добавить до трёх файлов с графикой.');
+      const images=[];
+      for (const file of files) {
+        if (file.size>200000) throw new RangeError('Подойдёт SVG с графикой размером до 200 КБ.');
+        const xml=await file.text();
+        images.push({name:file.name.slice(0,120),xml,on:true,target:'all',use:'art',fit:'contain',turn:0,scale:1,x:0,y:0,
+          bleed:false,colorMode:'source',colorMap:{},geometry:importGraphic(xml)});
+      }
+      if (state!==get()) return;
+      if (state.graphics.length+images.length>3) throw new RangeError('Можно добавить до трёх файлов с графикой.');
+      state.graphics.push(...images);
+      renderImages(); update();
+    } catch (error) { notify(error.message); }
+  });
+
+  imageField.addEventListener('input',event => {
+    const input=event.target;
+    const image=get().graphics[+input.closest('[data-image]').dataset.image];
+    if (input.type==='checkbox') image[input.name]=input.checked;
+    else if (input.name.startsWith('map:')) {
+      const key=input.name.slice(4);
+      if (input.value) image.colorMap[key]=input.value;
+      else delete image.colorMap[key];
+    } else if (input.matches('select')) {
+      image[input.name]=input.value;
+      if (input.name==='target') {
+        const bleed=input.closest('[data-image]').querySelector('[name="bleed"]');
+        if (bleed) bleed.disabled=!targets.find(target=>target.id===image.target)?.bleed;
+      }
+    }
+    else if (input.validity.valid && input.value!=='') image[input.name]=input.valueAsNumber;
+    else return;
+    update();
+  });
+  imageField.addEventListener('click',event => {
+    const button=event.target.closest('button[data-image-action]');
+    if (!button) return;
+    const index=+button.closest('[data-image]').dataset.image;
+    if (button.dataset.imageAction==='turn') {
+      const image=get().graphics[index];
+      image.turn=(image.turn+90)%360;
+      showTurn(button,image.turn);
+    } else {
+      get().graphics.splice(index,1);
+      renderImages(); imageInput.focus({preventScroll:true});
+    }
+    update();
+  });
+
+  function readPanel() {
+    const hasDesign = active.id !== 'partition-grid';
+    $('artwork-design-controls').hidden = !hasDesign;
+    $('artwork-partition-note').hidden = hasDesign;
+    renderChoices(); renderFields(); renderLogos(); renderImages(); colorEditor.render();
+  }
+
+  function chooseItem(item) {
+    active = item;
+    if (!active.make) enabled = false;
+    if (active.make && !projects.has(active.id)) {
+      const state = defaultArtwork();
+      state.preset = presetsFor(active.id).find(preset => preset.id === 'info')?.id ?? 'plain';
+      projects.set(active.id,state);
+    }
+    displayMode();
+    targets=[]; targetSignature='';
+    if (enabled) readPanel();
+  }
+
+  function switchDock(target) {
+    dock=target;
+    displayMode();
+    $('inspector-body').scrollTop=0;
+  }
+  $('catalog-tab').addEventListener('click',() => switchDock('catalog'));
+  $('dimensions-tab').addEventListener('click',() => switchDock('dimensions'));
+  $('drawing-mode').addEventListener('click',() => {
+    enabled=false;
+    if (dock==='artwork') switchDock('dimensions');
+    displayMode(); update();
+  });
+  $('artwork-mode').addEventListener('click',() => {
+    if (!enabled) readPanel();
+    enabled=true; switchDock('artwork'); update();
+  });
+  $('artwork-presets').addEventListener('click',event => {
+    const button = event.target.closest('button[data-preset]');
+    if (!button) return;
+    get().preset = button.dataset.preset;
+    updatePresetFields();
+    for (const control of $('artwork-presets').querySelectorAll('button')) {
+      control.setAttribute('aria-pressed',String(control === button));
+    }
+    update();
+  });
+  $('artwork-style').addEventListener('change',event => {
+    get().style = event.target.value;
+    if (!get().color) $('artwork-color').value = styles.find(style => style.id === get().style).accent;
+    colorEditor.render(); update();
+  });
+  $('artwork-title-scale').addEventListener('change',event=>{ get().titleScale=Number(event.target.value); update(); });
+  $('artwork-graphic-target').addEventListener('change',event=>{ get().graphicTarget=event.target.value; update(); });
+  $('artwork-barcode-type').addEventListener('change',event => { get().barcodeType = event.target.value; update(); });
+  $('artwork-tech').addEventListener('change',event => { get().showTech = event.target.checked; update(); });
+  $('artwork-focus').addEventListener('change',event => { get().focus = event.target.value; update(); });
+  $('artwork-manual').addEventListener('change',event => { get().manual = event.target.checked; update(); });
+  fieldPanel.addEventListener('click',event => {
+    const button=event.target.closest('button[data-turn-field]');
+    if (!button) return;
+    const key=button.dataset.turnField;
+    get().rotations[key]=(get().rotations[key]+90)%360;
+    showTurn(button,get().rotations[key]); update();
+  });
+  $('artwork-blank-turn').addEventListener('click',event => {
+    const button=event.target.closest('button');
+    if (!button) return;
+    get().rotations.blank=(get().rotations.blank+90)%360;
+    showTurn(button,get().rotations.blank); update();
+  });
+  fieldPanel.addEventListener('input',event => {
+    const input=event.target;
+    if (input.dataset.content) get().content[input.dataset.content]=input.value;
+    if (input.dataset.enabled) {
+      const key=input.dataset.enabled;
+      get().enabled[key]=input.checked;
+      $('artwork-field-'+key).disabled=!input.checked;
+    }
+    update();
+  });
+
+  const graphicChoices = [{ id:'none',name:'Без узора' }, { id:'illustration',name:'Иллюстрация' }, ...patterns];
+  $('artwork-patterns').append(...graphicChoices.map(({ id,name }) => {
+    const button = dom('button',{ type:'button',className:'art-choice',textContent:' '+name });
+    button.dataset.pattern=id;
+    button.prepend(thumbnail(id));
+    return button;
+  }));
+  $('artwork-patterns').addEventListener('click',event => {
+    const button = event.target.closest('button[data-pattern]');
+    if (!button) return;
+    get().pattern=button.dataset.pattern;
+    updatePattern(); update();
+  });
+  $('artwork-graphic-turn').addEventListener('click',() => {
+    const state=get();
+    state.rotation=(state.rotation+90)%360;
+    $('artwork-pattern-values').querySelector('[name="rotation"]').value=state.rotation;
+    update();
+  });
+  $('artwork-pattern-values').addEventListener('input', event => {
+    const input=event.target;
+    if (input.type==='color') get().color=input.value;
+    else if (input.validity.valid && Number.isFinite(input.valueAsNumber)) get()[input.name]=input.valueAsNumber;
+    update();
+  });
+  $('artwork-logo-file').addEventListener('change',async event => {
+    const input=event.target, selected=active.id, state=get(), files=[...input.files];
+    input.value='';
+    try {
+      if (state.logos.length + files.length > 3) throw new Error('Можно добавить до трёх логотипов.');
+      const logos=[];
+      for (const file of files) {
+        if (file.size > 200000) throw new RangeError('Подойдёт SVG-логотип до 200 КБ.');
+        const xml=await file.text();
+        logos.push({name:file.name.slice(0,120),xml,on:true,turn:0,geometry:importLogo(xml)});
+      }
+      if (selected !== active.id) return;
+      state.logos.push(...logos);
+      renderLogos(); update();
+    } catch (error) { notify(error.message); }
+  });
+  $('artwork-logos').addEventListener('input',event => {
+    if (event.target.name==='logo-target') {
+      get().logos[+event.target.dataset.logoIndex].target=event.target.value;
+      update();
+      return;
+    }
+    if (event.target.dataset.logoOn !== undefined) {
+      get().logos[+event.target.dataset.logoOn].on=event.target.checked;
+      update();
+    }
+  });
+  $('artwork-logos').addEventListener('click',event => {
+    const button=event.target.closest('button');
+    if (button?.dataset.turnLogo !== undefined) {
+      const logo=get().logos[+button.dataset.turnLogo];
+      logo.turn=((logo.turn ?? 0)+90)%360;
+      showTurn(button,logo.turn); update();
+      return;
+    }
+    if (event.target.dataset.logoRemove !== undefined) {
+      const index = +button.dataset.logoRemove;
+      get().logos.splice(index,1);
+      renderLogos();
+      const removes = $('artwork-logos').querySelectorAll('[data-logo-remove]');
+      (removes[Math.min(index, removes.length - 1)] ?? $('artwork-logo-file')).focus({ preventScroll:true });
+      update();
+    }
+  });
+
+  $('save-artwork-project').addEventListener('click',() => {
+    if (get().pendingFonts?.size) { notify('Дождись загрузки выбранного шрифта.'); return; }
+    const entered=getValues(), validated=validPreset({id:active.id,values:entered});
+    const preset=validated ?? { id:active.id, values:getValidValues() };
+    const draftValues=validated ? undefined : Object.fromEntries(Object.entries(entered)
+      .map(([key,value])=>[key,Number.isFinite(value)?value:null]));
+    let design;
+    try {
+      design=validateArtwork({...get(),logos:get().logos.map(({geometry,...logo})=>logo),
+        graphics:get().graphics.map(({geometry,...image})=>image)},active.id);
+    } catch (error) { notify(error.message); return; }
+    const file = { kind:'razvorot-artwork',version:artworkVersion,templateVersion:artworkVersion,...preset,design,draftValues };
+    const contents=JSON.stringify(file,null,2);
+    if (new Blob([contents]).size>projectLimit) { notify('Проект превышает 6 МБ. Уменьши размер вложений или текста.'); return; }
+    download(contents,'application/json','razvorot-proekt.json');
+    notify(draftValues ? 'Черновик скачан вместе с текущими полями.' : 'Проект скачан на устройство.');
+  });
+  $('open-artwork-project').addEventListener('click',() => $('artwork-project-file').click());
+  $('artwork-project-file').addEventListener('change',async event => {
+    const input = event.target, file = input.files[0]; input.value='';
+    if (!file) return;
+    try {
+      if (file.size>projectLimit) throw new Error('Подойдёт файл проекта до 6 МБ.');
+      let data;
+      try { data=JSON.parse(await file.text()); } catch { throw new Error('Нужен файл проекта «Разворота».'); }
+      const old = data?.kind === undefined && data?.version === 1 && Array.isArray(data.presets);
+      if (!old && (data?.kind !== 'razvorot-artwork' || data.version !== artworkVersion || data.templateVersion !== artworkVersion)) {
+        throw new Error('Нужен поддерживаемый файл проекта «Разворота».');
+      }
+      const preset = validPreset(old ? data.presets[0] : data);
+      if (!preset) throw new Error('В файле нет подходящей конструкции и размеров.');
+      const state = old ? defaultArtwork() : validateArtwork(data.design,preset.id);
+      state.logos = state.logos.map(logo => ({ ...logo,geometry:importLogo(logo.xml) }));
+      state.graphics=state.graphics.map(image=>({...image,geometry:importGraphic(image.xml)}));
+      state.fontOutlines=await artworkFont(state.font);
+      if (state.bodyFont) state.bodyOutlines=await artworkFont(state.bodyFont);
+      projects.set(preset.id,state);
+      enabled = true;
+      dock = 'artwork';
+      select(activeTemplates.get(preset.id),preset.values);
+      if (!old&&data.draftValues) applyDraft(data.draftValues);
+      notify(old ? 'Открыт первый набор размеров. В старом файле нет оформления и логотипов.' : 'Проект открыт.');
+    } catch (error) { notify(error.message); }
+  });
+
+  return {
+    chooseItem,
+    resetFocus() {
+      if (enabled && get().focus) { get().focus=''; update(); return true; }
+      return false;
+    },
+    result(geometry,values) {
+      if (!enabled) return geometry;
+      const state=get(), headline=state.fontOutlines??defaultFont;
+      const font=state.bodyOutlines ? {400:state.bodyOutlines[400],700:headline[700]} : headline;
+      const composition=composeArtwork(active.id,values,geometry,state,
+        state.logos.map(logo => ({ ...logo.geometry,name:logo.name,on:logo.on,turn:logo.turn,target:logo.target })),font,state.graphics);
+      const nextSignature=composition.targets.map(target=>target.id+target.name+!!target.bleed).join('|');
+      if (nextSignature!==targetSignature) {
+        targets=composition.targets; targetSignature=nextSignature;
+        const chooser=$('artwork-graphic-target');
+        chooser.replaceChildren(...targetOptions(state.graphicTarget,true));
+        chooser.value=state.graphicTarget;
+        renderImages(); renderPlacements(); renderLogos();
+      }
+      if (state.pendingFonts?.size) composition.issues.unshift('Загружается выбранный шрифт.');
+      colorEditor.sync({...geometry,...composition});
+      const focus = $('artwork-focus');
+      const available = composition.zones.map((zone,index) => ({...zone,index})).filter(zone=>zone.width>0 && zone.height>0);
+      $('artwork-focus-field').hidden = !available.length;
+      const signature = available.map(zone=>zone.name).join('|');
+      if (focus.dataset.signature!==signature) {
+        focus.replaceChildren(dom('option',{value:'',textContent:'Вся развёртка'}),
+          ...available.map(zone=>dom('option',{value:String(zone.index),textContent:zone.name})));
+        focus.dataset.signature=signature;
+      }
+      focus.value=state.focus ?? '';
+      const focusZone = focus.value === '' ? undefined : composition.zones[+focus.value];
+      return { ...geometry, ...composition, focusZone, showTech:state.showTech };
+    },
+  };
+}

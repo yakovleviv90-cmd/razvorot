@@ -1,0 +1,1938 @@
+Google Fonts Cyrillic outline assets
+
+Source: https://fonts.google.com/?subset=cyrillic
+
+Advent Pro · 2025-09-16
+https://fonts.google.com/specimen/Advent+Pro
+Copyright 2018 The Advent Pro Project Authors (https://github.com/googlefonts/Advent)
+Version 3.000
+http://scripts.sil.org/OFL
+
+Afacad · 2025-09-04
+https://fonts.google.com/specimen/Afacad
+Copyright 2023 The Afacad Project Authors (https://github.com/Dicotype/Afacad)
+Version 1.000
+https://scripts.sil.org/OFL
+
+Agbalumo · 2025-06-25
+https://fonts.google.com/specimen/Agbalumo
+Copyright 2023 The Agbalumo Project Authors (https://github.com/SorkinType/Agbalumo)
+Version 2.000; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Akt · 2026-05-13
+https://fonts.google.com/specimen/Akt
+Copyright 2024 The Akt Project Authors (https://github.com/dimgrenev/akt)
+Version 1.100
+https://openfontlicense.org
+
+Alatsi · 2025-09-10
+https://fonts.google.com/specimen/Alatsi
+Copyright 2019 The Alatsi Project Authors (https://github.com/SorkinType/Alatsi)
+Version 1.008; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Alegreya · 2026-06-30
+https://fonts.google.com/specimen/Alegreya
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+Version 2.009
+http://scripts.sil.org/OFL
+
+Alegreya Sans · 2026-06-30
+https://fonts.google.com/specimen/Alegreya+Sans
+Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+Version 2.004; ttfautohint (v1.6)
+http://scripts.sil.org/OFL
+
+Alegreya Sans SC · 2026-06-30
+https://fonts.google.com/specimen/Alegreya+Sans+SC
+Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+Version 2.003; ttfautohint (v1.6)
+http://scripts.sil.org/OFL
+
+Alegreya SC · 2026-06-30
+https://fonts.google.com/specimen/Alegreya+SC
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+Version 2.003; ttfautohint (v1.6)
+http://scripts.sil.org/OFL
+
+Alice · 2025-09-08
+https://fonts.google.com/specimen/Alice
+Copyright 2011 The Alice Project Authors (https://github.com/cyrealtype/Alice)
+Version 2.003; ttfautohint (v1.8.3)
+https://scripts.sil.org/OFL
+
+Alumni Sans · 2025-09-02
+https://fonts.google.com/specimen/Alumni+Sans
+Copyright 2015 The Alumni Sans Project Authors (https://github.com/googlefonts/alumni)
+Version 1.018
+https://scripts.sil.org/OFL
+
+Alumni Sans Collegiate One · 2025-09-16
+https://fonts.google.com/specimen/Alumni+Sans+Collegiate+One
+Copyright 2014 The Alumni Sans Collegiate Project Authors (https://github.com/googlefonts/alumni-sans-collegiate)
+Version 1.100
+https://scripts.sil.org/OFL
+
+Alumni Sans Pinstripe · 2025-09-16
+https://fonts.google.com/specimen/Alumni+Sans+Pinstripe
+Copyright 2014 The Alumni Sans Pinstripe Project Authors (https://github.com/googlefonts/alumni-sans-pinstripe)
+Version 1.010; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Alumni Sans SC · 2025-09-08
+https://fonts.google.com/specimen/Alumni+Sans+SC
+Copyright 2015 The Alumni Sans Project Authors (https://github.com/googlefonts/alumni)
+Version 1.018
+https://openfontlicense.org
+
+Amatic SC · 2025-09-16
+https://fonts.google.com/specimen/Amatic+SC
+Copyright 2015 The Amatic SC Project Authors (https://github.com/googlefonts/AmaticSC)
+Version 2.505
+http://scripts.sil.org/OFL
+
+Andika · 2025-09-10
+https://fonts.google.com/specimen/Andika
+Copyright (c) 2004-2022 SIL International
+Version 6.101
+http://scripts.sil.org/OFL
+
+Anonymous Pro · 2025-09-08
+https://fonts.google.com/specimen/Anonymous+Pro
+Copyright (c) Mark Simonson 2009-2010. All rights reserved.
+Version 1.003
+
+Arimo · 2026-05-18
+https://fonts.google.com/specimen/Arimo
+Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)
+Version 1.341
+https://openfontlicense.org
+
+Arsenal · 2025-09-16
+https://fonts.google.com/specimen/Arsenal
+Copyright 2012 The Arsenal Project Authors (andrij.design@gmail.com)
+Version 2.000
+http://scripts.sil.org/OFL
+
+Arsenal SC · 2025-05-30
+https://fonts.google.com/specimen/Arsenal+SC
+Copyright 2012 The Arsenal Project Authors (andrij.design@gmail.com)
+Version 2.001; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Asset · 2025-09-08
+https://fonts.google.com/specimen/Asset
+Copyright 2023 The Asset Project Authors (https://github.com/SorkinType/Asset)
+Version 1.003; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Bad Script · 2025-09-02
+https://fonts.google.com/specimen/Bad+Script
+Copyright 2011 The Bad Script Project Authors (https://github.com/alexeiva/badscript)
+Version 2.000; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Balsamiq Sans · 2025-09-08
+https://fonts.google.com/specimen/Balsamiq+Sans
+Copyright 2011 The Balsamiq Sans Project Authors (https://github.com/balsamiq/balsamiqsans)
+Version 1.020; ttfautohint (v1.8.4.7-5d5b);gftools[0.9.26]
+https://scripts.sil.org/OFL
+
+Bellota · 2025-09-16
+https://fonts.google.com/specimen/Bellota
+Copyright 2019 The Bellota Project Authors (https://github.com/kemie/Bellota-Font)
+Version 4.001
+http://scripts.sil.org/OFL
+
+Bellota Text · 2025-09-04
+https://fonts.google.com/specimen/Bellota+Text
+Copyright 2019 The Bellota Project Authors (https://github.com/kemie/Bellota-Font)
+Version 4.001
+http://scripts.sil.org/OFL
+
+Bitter · 2026-06-30
+https://fonts.google.com/specimen/Bitter
+Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro)
+Version 3.021
+https://openfontlicense.org
+
+BIZ UDGothic · 2025-05-30
+https://fonts.google.com/specimen/BIZ+UDGothic
+Copyright 2022 The BIZ UDGothic Project Authors (https://github.com/googlefonts/morisawa-biz-ud-gothic)
+Version 1.05
+https://scripts.sil.org/OFL
+
+BIZ UDMincho · 2025-05-30
+https://fonts.google.com/specimen/BIZ+UDMincho
+Copyright 2022 The BIZ UDMincho Project Authors (https://github.com/googlefonts/morisawa-biz-ud-mincho)
+Version 1.06
+https://scripts.sil.org/OFL
+
+BIZ UDPGothic · 2026-01-06
+https://fonts.google.com/specimen/BIZ+UDPGothic
+Copyright 2022 The BIZ UDGothic Project Authors (https://github.com/googlefonts/morisawa-biz-ud-gothic)
+Version 1.051
+https://scripts.sil.org/OFL
+
+BIZ UDPMincho · 2025-05-30
+https://fonts.google.com/specimen/BIZ+UDPMincho
+Copyright 2022 The BIZ UDMincho Project Authors (https://github.com/googlefonts/morisawa-biz-ud-mincho)
+Version 1.06
+https://scripts.sil.org/OFL
+
+Black Ops One · 2025-09-10
+https://fonts.google.com/specimen/Black+Ops+One
+Copyright 2022 The Black-Ops Project Authors (https://github.com/googlefonts/googlefonts-project-template)
+Version 1.004; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Bona Nova · 2025-09-02
+https://fonts.google.com/specimen/Bona+Nova
+Copyright 2017 The Bona Nova Project Authors (https://github.com/kosmynkab/Bona-Nova)
+Version 4.001; ttfautohint (v1.8.3)
+https://scripts.sil.org/OFL
+
+Bona Nova SC · 2025-05-30
+https://fonts.google.com/specimen/Bona+Nova+SC
+Copyright 2017 The Bona Nova Project Authors (https://github.com/kosmynkab/Bona-Nova)
+Version 4.001; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Brygada 1918 · 2025-09-02
+https://fonts.google.com/specimen/Brygada+1918
+Copyright 2020 The Brygada 1918 Project Authors (https://github.com/kosmynkab/Brygada-1918)
+Version 3.006
+https://scripts.sil.org/OFL
+
+Cactus Classical Serif · 2026-10-01
+https://fonts.google.com/specimen/Cactus+Classical+Serif
+Version 1.005
+https://openfontlicense.org
+
+Carlito · 2025-09-08
+https://fonts.google.com/specimen/Carlito
+Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito)
+Version 1.104
+https://scripts.sil.org/OFL
+
+Cascadia Code · 2025-09-16
+https://fonts.google.com/specimen/Cascadia+Code
+© 2021 Microsoft Corporation. All Rights Reserved.
+Version 2407.024
+https://scripts.sil.org/OFL
+
+Cascadia Mono · 2025-09-08
+https://fonts.google.com/specimen/Cascadia+Mono
+© 2021 Microsoft Corporation. All Rights Reserved.
+Version 2407.024
+https://scripts.sil.org/OFL
+
+Caveat · 2025-09-04
+https://fonts.google.com/specimen/Caveat
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+Version 2.000
+http://scripts.sil.org/OFL
+
+Charis SIL · 2025-05-30
+https://fonts.google.com/specimen/Charis+SIL
+Copyright (c) 1997-2022 SIL International
+Version 6.101
+http://scripts.sil.org/OFL
+
+Chiron GoRound TC · 2026-10-01
+https://fonts.google.com/specimen/Chiron+GoRound+TC
+Copyright 2025 The Chiron GoRound TC Project Authors (https://github.com/chiron-fonts/chiron-go-round-tc)
+Version 1.002
+
+Chiron Hei HK · 2026-10-01
+https://fonts.google.com/specimen/Chiron+Hei+HK
+Copyright 2025 The Chiron Hei HK Project Authors (https://github.com/chiron-fonts/chiron-hei-hk)
+Version 2.530
+
+Chiron Sung HK · 2026-07-22
+https://fonts.google.com/specimen/Chiron+Sung+HK
+Copyright 2025 The Chiron Sung HK Project Authors (https://github.com/chiron-fonts/chiron-sung-hk)
+Version 1.019
+
+Chocolate Classical Sans · 2026-10-01
+https://fonts.google.com/specimen/Chocolate+Classical+Sans
+Copyright 2025 The Chocolate Classical Sans Project Authors (https://github.com/MoonlitOwen/ChocolateSans)
+Version 1.005
+https://openfontlicense.org
+
+Climate Crisis · 2026-03-11
+https://fonts.google.com/specimen/Climate+Crisis
+Copyright 2020 The Climate Crisis Project Authors (https://github.com/dancoull/ClimateCrisis)
+Version 1.007
+https://openfontlicense.org
+
+Comfortaa · 2025-09-08
+https://fonts.google.com/specimen/Comfortaa
+Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), with Reserved Font Name "Comfortaa".
+Version 3.105
+http://scripts.sil.org/OFL
+
+Comforter · 2025-09-10
+https://fonts.google.com/specimen/Comforter
+Copyright 2015 The Comforter Project Authors (https://github.com/googlefonts/comforter)
+Version 1.013; ttfautohint (v1.8.3)
+https://scripts.sil.org/OFL
+
+Comforter Brush · 2025-09-04
+https://fonts.google.com/specimen/Comforter+Brush
+Copyright 2015 The Comforter Brush Project Authors (https://github.com/googlefonts/comforter-brush)
+Version 1.013
+https://scripts.sil.org/OFL
+
+Comic Relief · 2025-04-23
+https://fonts.google.com/specimen/Comic+Relief
+Copyright 2013 The Comic Relief Project Authors (https://github.com/loudifier/Comic-Relief)
+Version 1.200; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Commissioner · 2025-09-10
+https://fonts.google.com/specimen/Commissioner
+Copyright 2019 The Commissioner Project Authors (github.com/kosbarts/Commissioner)
+Version 1.001;gftools[0.9.23]
+https://scripts.sil.org/OFL
+
+Cormorant · 2025-09-04
+https://fonts.google.com/specimen/Cormorant
+Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Version 4.000
+https://scripts.sil.org/OFL
+
+Cormorant Garamond · 2025-09-08
+https://fonts.google.com/specimen/Cormorant+Garamond
+Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Version 4.001
+https://openfontlicense.org
+
+Cormorant Infant · 2025-09-04
+https://fonts.google.com/specimen/Cormorant+Infant
+Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Version 4.001
+https://openfontlicense.org
+
+Cormorant SC · 2025-09-10
+https://fonts.google.com/specimen/Cormorant+SC
+Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Version 4.000
+https://scripts.sil.org/OFL
+
+Cormorant Unicase · 2025-09-10
+https://fonts.google.com/specimen/Cormorant+Unicase
+Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Version 4.000
+https://scripts.sil.org/OFL
+
+Cousine · 2026-06-30
+https://fonts.google.com/specimen/Cousine
+Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)
+Version 1.241; ttfautohint (v1.8.4.16-eb64)
+https://openfontlicense.org
+
+Cuprum · 2025-09-08
+https://fonts.google.com/specimen/Cuprum
+Copyright 2020 The Cuprum Project Authors (https://github.com/alexeiva/cuprum), with Reserved Font Name "Cuprum".
+Version 3.000
+http://scripts.sil.org/OFL
+
+Days One · 2025-04-23
+https://fonts.google.com/specimen/Days+One
+Copyright (c) 2009 by Alexander Kalachev, Alexey Maslov, Jovanny Lemonad. All rights reserved.
+Version 1.002
+http://scripts.sil.org/OFL
+
+Dela Gothic One · 2025-09-16
+https://fonts.google.com/specimen/Dela+Gothic+One
+Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic)
+Version 1.005
+https://scripts.sil.org/OFL
+
+Denk One · 2025-09-04
+https://fonts.google.com/specimen/Denk+One
+Copyright 2012 The Denk One Project Authors (https://github.com/SorkinType/Voltaire) with Reserved Font Name 'Denk'.
+Version 1.004; ttfautohint (v1.8.4.7-5d5b);gftools[0.9.23]
+https://scripts.sil.org/OFL
+
+Didact Gothic · 2025-09-16
+https://fonts.google.com/specimen/Didact+Gothic
+Copyright 2016 The Didact Gothic Project Authors (il.basso.buffo@gmail.com)
+Version 2.101
+http://scripts.sil.org/OFL
+
+DotGothic16 · 2026-10-01
+https://fonts.google.com/specimen/DotGothic16
+Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16/)
+Version 1.100
+https://scripts.sil.org/OFL
+
+DynaPuff · 2025-09-04
+https://fonts.google.com/specimen/DynaPuff
+Copyright 2021 The DynaPuff Project Authors (https://github.com/googlefonts/dynapuff)
+Version 2.000
+https://scripts.sil.org/OFL
+
+EB Garamond · 2026-06-30
+https://fonts.google.com/specimen/EB+Garamond
+Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+Version 1.003
+https://openfontlicense.org
+
+El Messiri · 2025-09-11
+https://fonts.google.com/specimen/El+Messiri
+Copyright 2015 The El Messiri Project Authors (https://github.com/Gue3bara/El-Messiri)
+Version 2.020
+http://scripts.sil.org/OFL
+
+Exo 2 · 2025-09-02
+https://fonts.google.com/specimen/Exo+2
+Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)
+Version 2.010
+https://openfontlicense.org
+
+Finlandica Headline · 2026-05-13
+https://fonts.google.com/specimen/Finlandica+Headline
+Copyright 2015 The Finlandica Project Authors (https://github.com/HelsinkiTypeStudio/Finlandica)
+Version 3.103
+https://openfontlicense.org
+
+Finlandica Text · 2026-05-13
+https://fonts.google.com/specimen/Finlandica+Text
+Copyright 2015 The Finlandica Project Authors (https://github.com/HelsinkiTypeStudio/Finlandica)
+Version 3.103
+https://openfontlicense.org
+
+Fira Code · 2025-09-16
+https://fonts.google.com/specimen/Fira+Code
+Copyright 2014-2020 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
+Version 5.002
+http://scripts.sil.org/OFL
+
+Fira Mono · 2025-09-16
+https://fonts.google.com/specimen/Fira+Mono
+Digitized data copyright © 2012-2015, The Mozilla Foundation and Telefonica S.A.
+Version 3.206
+http://scripts.sil.org/OFL
+
+Fira Sans · 2025-09-11
+https://fonts.google.com/specimen/Fira+Sans
+Digitized data copyright 2012-2016, The Mozilla Foundation and Telefonica S.A.
+Version 4.203
+http://scripts.sil.org/OFL
+
+Fira Sans Condensed · 2025-09-11
+https://fonts.google.com/specimen/Fira+Sans+Condensed
+Digitized data copyright 2012-2016, The Mozilla Foundation and Telefonica S.A.
+Version 4.203
+http://scripts.sil.org/OFL
+
+Fira Sans Extra Condensed · 2025-09-16
+https://fonts.google.com/specimen/Fira+Sans+Extra+Condensed
+Digitized data copyright 2012-2016, The Mozilla Foundation and Telefonica S.A.
+Version 4.203
+http://scripts.sil.org/OFL
+
+Fjalla One · 2025-09-16
+https://fonts.google.com/specimen/Fjalla+One
+Copyright 2012 The Fjalla Project Authors (https://github.com/SorkinType/FjallaOne)
+Version 1.002; ttfautohint (v1.8.4.7-5d5b);gftools[0.9.25]
+https://scripts.sil.org/OFL
+
+Flow Block · 2025-09-17
+https://fonts.google.com/specimen/Flow+Block
+Copyright 2020 The Flow Project Authors (https://github.com/HYPD/flow-typeface)
+Version 1.101; ttfautohint (v1.8.3)
+https://scripts.sil.org/OFL
+
+Flow Circular · 2025-09-17
+https://fonts.google.com/specimen/Flow+Circular
+Copyright 2020 The Flow Project Authors (https://github.com/HYPD/flow-typeface)
+Version 1.101; ttfautohint (v1.8.3)
+https://scripts.sil.org/OFL
+
+Flow Rounded · 2025-09-17
+https://fonts.google.com/specimen/Flow+Rounded
+Copyright 2020 The Flow Project Authors (https://github.com/HYPD/flow-typeface)
+Version 1.101; ttfautohint (v1.8.3)
+https://scripts.sil.org/OFL
+
+Forum · 2025-09-04
+https://fonts.google.com/specimen/Forum
+Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com>. This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+Version 1.000
+http://scripts.sil.org/OFL
+
+Fragment Mono · 2025-09-08
+https://fonts.google.com/specimen/Fragment+Mono
+Copyright 2022 The Fragment-Mono Project Authors (https://github.com/weiweihuanghuang/fragment-mono)
+Version 1.011; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Fruktur · 2025-09-04
+https://fonts.google.com/specimen/Fruktur
+Copyright 2022 The Fruktur Project Authors (https://github.com/SorkinType/Fruktur)
+Version 1.008; ttfautohint (v1.8.4.7-5d5b)
+http://scripts.sil.org/OFL
+
+Gabriela · 2025-09-11
+https://fonts.google.com/specimen/Gabriela
+Copyright 2013 The Gabriela Project Authors (https://github.com/etunni/Gabriela), with Reserved Font Name "Gabriela".
+Version 2.001;gftools[0.9.26]
+https://scripts.sil.org/OFL
+
+Geist · 2026-05-13
+https://fonts.google.com/specimen/Geist
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
+Version 1.800
+https://openfontlicense.org
+
+Geist Mono · 2026-06-08
+https://fonts.google.com/specimen/Geist+Mono
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
+Version 1.701
+https://openfontlicense.org
+
+Gentium Book Plus · 2025-05-30
+https://fonts.google.com/specimen/Gentium+Book+Plus
+Copyright (c) 2003-2022 SIL International
+Version 6.101
+http://scripts.sil.org/OFL
+
+Gentium Plus · 2025-05-30
+https://fonts.google.com/specimen/Gentium+Plus
+Copyright (c) 2003-2022 SIL International
+Version 6.101
+http://scripts.sil.org/OFL
+
+Geologica · 2025-09-10
+https://fonts.google.com/specimen/Geologica
+Copyright 2020 The Geologica Project Authors (https://github.com/googlefonts/geologica)
+Version 1.010;gftools[0.9.28]
+https://scripts.sil.org/OFL
+
+Gidole · 2025-05-30
+https://fonts.google.com/specimen/Gidole
+Copyright 2015 The Gidole Project Authors (https://github.com/googlefonts/gidole)
+Version 2.100; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Gloock · 2025-09-08
+https://fonts.google.com/specimen/Gloock
+Copyright 2022 The Gloock Project Authors (https://github.com/duartp/gloock)
+Version 1.000; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Golos Text · 2025-09-11
+https://fonts.google.com/specimen/Golos+Text
+Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
+Version 2.004
+https://scripts.sil.org/OFL
+
+Google Sans · 2026-10-29
+https://fonts.google.com/specimen/Google+Sans
+Copyright 2025 The Google Sans Project Authors (github.com/googlefonts/googlesans)
+Version 14.000;[08f2ac800]
+https://openfontlicense.org
+
+Gothic A1 · 2025-09-11
+https://fonts.google.com/specimen/Gothic+A1
+(C) Copyright HanYang I&C Co.,Ltd. All rights reserved.
+Version 2.50
+http://scripts.sil.org/OFL
+
+Great Vibes · 2025-09-04
+https://fonts.google.com/specimen/Great+Vibes
+Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)
+Version 1.103; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Hachi Maru Pop · 2025-09-10
+https://fonts.google.com/specimen/Hachi+Maru+Pop
+Copyright 2020 The Hachi Maru Pop Project Authors (https://github.com/noriokanisawa/HachiMaruPop)
+Version 1.300
+https://scripts.sil.org/OFL
+
+Handjet · 2026-10-08
+https://fonts.google.com/specimen/Handjet
+Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/)
+Version 2.003
+https://scripts.sil.org/OFL
+
+Hanken Grotesk · 2025-09-02
+https://fonts.google.com/specimen/Hanken+Grotesk
+Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+Version 3.013
+https://scripts.sil.org/OFL
+
+Hina Mincho · 2025-09-11
+https://fonts.google.com/specimen/Hina+Mincho
+Copyright 2020 The Hina Mincho Project Authors (https://github.com/satsuyako/Hina-Mincho)
+Version 1.100
+https://scripts.sil.org/OFL
+
+Huninn · 2026-10-01
+https://fonts.google.com/specimen/Huninn
+Copyright 2025 The Huninn Project Authors (https://github.com/justfont/Huninn)
+Version 1.003
+https://openfontlicense.org
+
+IBM Plex Mono · 2026-11-11
+https://fonts.google.com/specimen/IBM+Plex+Mono
+Copyright 2017 IBM Corp. All rights reserved.
+Version 2.3
+http://scripts.sil.org/OFL
+
+IBM Plex Sans · 2025-09-08
+https://fonts.google.com/specimen/IBM+Plex+Sans
+Copyright 2019 IBM Corp. All rights reserved.
+Version 3.201
+http://scripts.sil.org/OFL
+
+IBM Plex Sans Arabic · 2026-03-03
+https://fonts.google.com/specimen/IBM+Plex+Sans+Arabic
+Copyright 2019 IBM Corp. All rights reserved.
+Version 1.101
+http://scripts.sil.org/OFL
+
+IBM Plex Sans Condensed · 2025-09-11
+https://fonts.google.com/specimen/IBM+Plex+Sans+Condensed
+Copyright 2019 IBM Corp. All rights reserved.
+Version 1.3
+http://scripts.sil.org/OFL
+
+IBM Plex Sans Devanagari · 2025-09-11
+https://fonts.google.com/specimen/IBM+Plex+Sans+Devanagari
+Copyright 2019 IBM Corp. All rights reserved.
+Version 1.1
+http://scripts.sil.org/OFL
+
+IBM Plex Sans Hebrew · 2025-09-04
+https://fonts.google.com/specimen/IBM+Plex+Sans+Hebrew
+Copyright 2019 IBM Corp. All rights reserved.
+Version 1.2
+http://scripts.sil.org/OFL
+
+IBM Plex Sans JP · 2026-10-01
+https://fonts.google.com/specimen/IBM+Plex+Sans+JP
+Copyright 2018 IBM Corp. All rights reserved.
+Version 1.001
+http://scripts.sil.org/OFL
+
+IBM Plex Sans Thai · 2025-09-02
+https://fonts.google.com/specimen/IBM+Plex+Sans+Thai
+Copyright 2019 IBM Corp. All rights reserved.
+Version 1.1
+http://scripts.sil.org/OFL
+
+IBM Plex Sans Thai Looped · 2025-09-11
+https://fonts.google.com/specimen/IBM+Plex+Sans+Thai+Looped
+Copyright 2019 IBM Corp. All rights reserved.
+Version 1.1
+http://scripts.sil.org/OFL
+
+IBM Plex Serif · 2025-09-16
+https://fonts.google.com/specimen/IBM+Plex+Serif
+Copyright 2020 IBM Corp. All rights reserved.
+Version 2.6
+http://scripts.sil.org/OFL
+
+Inter · 2025-09-10
+https://fonts.google.com/specimen/Inter
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Version 4.001;git-66647c0bb
+https://openfontlicense.org
+
+Inter Tight · 2025-09-16
+https://fonts.google.com/specimen/Inter+Tight
+Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)
+Version 3.004
+https://scripts.sil.org/OFL
+
+Iosevka Charon · 2026-03-11
+https://fonts.google.com/specimen/Iosevka+Charon
+Copyright 2015-2025 The Iosevka Project Authors (https://github.com/be5invis/Iosevka)
+Version 34.100
+https://openfontlicense.org
+
+Iosevka Charon Mono · 2026-03-11
+https://fonts.google.com/specimen/Iosevka+Charon+Mono
+Copyright 2015-2025 The Iosevka Project Authors (https://github.com/be5invis/Iosevka)
+Version 34.100
+https://openfontlicense.org
+
+Istok Web · 2025-09-10
+https://fonts.google.com/specimen/Istok+Web
+Copyright (c) 2008-2014, Andrey V. Panov (panov@canopus.iacp.dvo.ru), with Reserved Font Name Istok
+Version 1.0.2g
+http://scripts.sil.org/OFL
+
+JetBrains Mono · 2025-09-11
+https://fonts.google.com/specimen/JetBrains+Mono
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Version 2.211
+https://scripts.sil.org/OFL
+
+Jost · 2025-09-10
+https://fonts.google.com/specimen/Jost
+Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+Version 3.710
+http://scripts.sil.org/OFL
+
+Jura · 2025-09-16
+https://fonts.google.com/specimen/Jura
+Copyright 2019 The Jura Project Authors (https://github.com/ossobuffo/jura)
+Version 5.106
+http://scripts.sil.org/OFL
+
+Kablammo · 2025-09-11
+https://fonts.google.com/specimen/Kablammo
+Copyright 2023 The Kablammo Project Authors (https://github.com/Vectro-Type-Foundry/kablammo)
+Version 1.002
+https://scripts.sil.org/OFL
+
+Kaisei Decol · 2026-10-01
+https://fonts.google.com/specimen/Kaisei+Decol
+Copyright 2020 The Kaisei Project Authors (https://github.com/Font-Kai/Kaisei)
+Version 5.003
+https://scripts.sil.org/OFL
+
+Kaisei HarunoUmi · 2026-10-01
+https://fonts.google.com/specimen/Kaisei+HarunoUmi
+Copyright 2020 The Kaisei Project Authors (https://github.com/Font-Kai/Kaisei)
+Version 5.003
+https://scripts.sil.org/OFL
+
+Kaisei Opti · 2026-10-01
+https://fonts.google.com/specimen/Kaisei+Opti
+Copyright 2020 The Kaisei Project Authors (https://github.com/Font-Kai/Kaisei)
+Version 5.003
+https://scripts.sil.org/OFL
+
+Kaisei Tokumin · 2026-10-01
+https://fonts.google.com/specimen/Kaisei+Tokumin
+Copyright 2020 The Kaisei Project Authors (https://github.com/Font-Kai/Kaisei)
+Version 5.003
+https://scripts.sil.org/OFL
+
+Kelly Slab · 2025-06-02
+https://fonts.google.com/specimen/Kelly+Slab
+Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com>, with Reserved Font Names "Kelly", "Kelly Slab".
+Version 1.001
+http://scripts.sil.org/OFL
+
+Kiwi Maru · 2026-10-01
+https://fonts.google.com/specimen/Kiwi+Maru
+Copyright 2020 The Kiwi Maru Project Authors (https://github.com/Kiwi-KawagotoKajiru/Kiwi-Maru)
+Version 1.100
+https://scripts.sil.org/OFL
+
+Klee One · 2026-10-01
+https://fonts.google.com/specimen/Klee+One
+Copyright 2020 The Klee Project Authors (https://github.com/fontworks-fonts/Klee)
+Version 1.100
+https://scripts.sil.org/OFL
+
+Kosugi · 2025-09-08
+https://fonts.google.com/specimen/Kosugi
+Copyright 2010 The Kosugi Project Authors (https://github.com/googlefonts/kosugi)
+Version 4.002
+https://www.apache.org/licenses/LICENSE-2.0
+
+Kosugi Maru · 2025-09-08
+https://fonts.google.com/specimen/Kosugi+Maru
+Copyright 2010 The Kosugi Maru Project Authors \(https://github.com/googlefonts/kosugi-maru\)
+Version 4.002
+https://www.apache.org/licenses/LICENSE-2.0
+
+Kurale · 2026-03-11
+https://fonts.google.com/specimen/Kurale
+Copyright 2013 The Kurale Project Authors (edu@tipo.net.ar)
+Version 2.000; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Ledger · 2025-09-10
+https://fonts.google.com/specimen/Ledger
+Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com>.
+1.003
+http://scripts.sil.org/OFL
+
+Libertinus Sans · 2025-07-30
+https://fonts.google.com/specimen/Libertinus+Sans
+Version 7.051;RELEASE
+https://openfontlicense.org
+
+Libertinus Serif · 2025-07-30
+https://fonts.google.com/specimen/Libertinus+Serif
+Version 7.051;RELEASE
+https://openfontlicense.org
+
+Libertinus Serif Display · 2025-08-26
+https://fonts.google.com/specimen/Libertinus+Serif+Display
+Version 7.051;RELEASE
+https://openfontlicense.org
+
+Libre Franklin · 2025-09-08
+https://fonts.google.com/specimen/Libre+Franklin
+Copyright 2020 The Libre Franklin Project Authors (https://github.com/googlefonts/Libre-Franklin)
+Version 3.000
+https://openfontlicense.org
+
+Lilex · 2025-12-10
+https://fonts.google.com/specimen/Lilex
+Copyright 2019 The Lilex Project Authors (https://github.com/mishamyrt/Lilex)
+Version 2.621
+https://openfontlicense.org
+
+LINE Seed JP · 2026-10-01
+https://fonts.google.com/specimen/LINE+Seed+JP
+© LY Corporation
+Version 1.003
+https://openfontlicense.org
+© LY Corporation
+Version 1.010
+https://openfontlicense.org
+
+Liter · 2025-06-25
+https://fonts.google.com/specimen/Liter
+Copyright 2023 The Liter Project Authors (https://github.com/skugiz/liter)
+Version 1.004; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Literata · 2025-09-11
+https://fonts.google.com/specimen/Literata
+Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)
+Version 3.103;gftools[0.9.29]
+https://scripts.sil.org/OFL
+
+Lobster · 2025-09-08
+https://fonts.google.com/specimen/Lobster
+Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster".
+Version 2.100
+http://scripts.sil.org/OFL
+
+Lora · 2025-09-11
+https://fonts.google.com/specimen/Lora
+Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora".
+Version 3.008
+https://scripts.sil.org/OFL
+
+Lunasima · 2025-05-30
+https://fonts.google.com/specimen/Lunasima
+Copyright 2023 The Lunasima Project Authors (https://github.com/docrepair-fonts/lunasima-fonts).
+Version 2.009
+https://scripts.sil.org/OFL
+
+LXGW Marker Gothic · 2026-10-01
+https://fonts.google.com/specimen/LXGW+Marker+Gothic
+Copyright 2024 The LXGW Marker Gothic Project Authors (https://github.com/lxgw/LxgwMarkerGothic)
+Version 1.001
+https://openfontlicense.org
+
+LXGW WenKai Mono TC · 2026-10-01
+https://fonts.google.com/specimen/LXGW+WenKai+Mono+TC
+Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC)
+Version 1.330
+https://openfontlicense.org
+
+LXGW WenKai TC · 2026-10-01
+https://fonts.google.com/specimen/LXGW+WenKai+TC
+Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC)
+Version 1.330
+https://openfontlicense.org
+Copyright 2024 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC)
+Version 1.330;April 28, 2024
+https://openfontlicense.org
+
+M PLUS 1p · 2026-01-06
+https://fonts.google.com/specimen/M+PLUS+1p
+Copyright 2016 The M+ Project Authors.
+Version 1.062
+http://scripts.sil.org/OFL
+
+M PLUS Rounded 1c · 2026-06-08
+https://fonts.google.com/specimen/M+PLUS+Rounded+1c
+Copyright 2016 The Rounded M+ Project Authors.
+Version 1.059.20150529
+http://scripts.sil.org/OFL
+
+Manrope · 2026-10-27
+https://fonts.google.com/specimen/Manrope
+Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+Version 4.505
+https://openfontlicense.org
+
+Marck Script · 2025-09-10
+https://fonts.google.com/specimen/Marck+Script
+Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com>, Marck Fogel, with Reserved Font Names "Marck Script".
+Version 1.002
+http://scripts.sil.org/OFL
+
+Marmelad · 2025-09-11
+https://fonts.google.com/specimen/Marmelad
+Copyright 2016 The Marmelad Project Authors (https://github.com/cyrealtype/Marmelad-Cyrillic)
+Version 1.110; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Martian Mono · 2025-09-16
+https://fonts.google.com/specimen/Martian+Mono
+Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
+Version 1.000
+https://scripts.sil.org/OFL
+
+Merriweather · 2025-09-02
+https://fonts.google.com/specimen/Merriweather
+Copyright 2024 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4) with Reserved Font Name "Merriweather".
+Version 2.100
+https://openfontlicense.org
+
+Merriweather Sans · 2025-09-16
+https://fonts.google.com/specimen/Merriweather+Sans
+Copyright 2019 The Merriweather Project Authors (https://github.com/SorkinType/Merriweather-Sans)
+Version 2.001
+http://scripts.sil.org/OFL
+
+Moderustic · 2025-09-10
+https://fonts.google.com/specimen/Moderustic
+Copyright 2021 The Moderustic Project Authors (https://github.com/Tural/Moderustic)
+Version 2.120
+https://openfontlicense.org
+
+Monomakh · 2025-05-30
+https://fonts.google.com/specimen/Monomakh
+Copyright 2025 The Monomakh Project Authors (https://github.com/slavonic/Monomakh/)
+Version 1.200; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Montserrat · 2025-09-04
+https://fonts.google.com/specimen/Montserrat
+Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+Version 9.000
+https://openfontlicense.org
+
+Montserrat Alternates · 2025-09-04
+https://fonts.google.com/specimen/Montserrat+Alternates
+Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+Version 7.200
+http://scripts.sil.org/OFL
+
+Montserrat Underline · 2025-09-04
+https://fonts.google.com/specimen/Montserrat+Underline
+Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+Version 9.000
+https://openfontlicense.org
+
+Mulish · 2025-09-08
+https://fonts.google.com/specimen/Mulish
+Copyright 2016 The Mulish Project Authors (https://github.com/googlefonts/mulish)
+Version 3.603
+http://scripts.sil.org/OFL
+
+Murecho · 2026-08-25
+https://fonts.google.com/specimen/Murecho
+Copyright 2021 The Murecho Project Authors (https://github.com/positype/Murecho-Project)
+Version 1.010
+https://scripts.sil.org/OFL
+
+Nabla · 2025-09-16
+https://fonts.google.com/specimen/Nabla
+Copyright 2022 The Nabla Project Authors (https://github.com/justvanrossum/nabla)
+Version 1.003
+https://scripts.sil.org/OFL
+
+Nata Sans · 2025-07-30
+https://fonts.google.com/specimen/Nata+Sans
+Copyright 2025 The Nata Sans Project Authors (https://github.com/dnlzqn/nata-sans)
+Version 1.001
+https://openfontlicense.org
+
+Neucha · 2025-09-11
+https://fonts.google.com/specimen/Neucha
+Copyright (c) 2005-2010 by Jovanny Lemonad. All rights reserved.
+Version 001.001
+http://scripts.sil.org/OFL
+
+News Cycle · 2025-09-16
+https://fonts.google.com/specimen/News+Cycle
+Copyright (c) 2010-2011, Nathan Willis (nwillis@glyphography.com), with Reserved Font Name "News Cycle."
+Version 0.5.1
+http://scripts.sil.org/OFL
+
+Nobile · 2025-09-08
+https://fonts.google.com/specimen/Nobile
+Copyright (c) 2010 by vernon adams. All rights reserved.
+Version 001.001
+Copyright (c) 2010 by vernon adams. All rights reserved.
+Version 001.000
+
+Noto Sans Display · 2025-09-10
+https://fonts.google.com/specimen/Noto+Sans+Display
+Copyright 2015 Google Inc. All Rights Reserved.
+Version 2.003
+http://scripts.sil.org/OFL
+
+Noto Sans Georgian · 2026-10-26
+https://fonts.google.com/specimen/Noto+Sans+Georgian
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/georgian)
+Version 2.005
+https://openfontlicense.org
+
+Noto Sans Glagolitic · 2025-09-04
+https://fonts.google.com/specimen/Noto+Sans+Glagolitic
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/glagolitic)
+Version 2.004; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Noto Sans Hebrew · 2025-09-04
+https://fonts.google.com/specimen/Noto+Sans+Hebrew
+Copyright 2024 The Noto Project Authors (https://github.com/notofonts/hebrew)
+Version 3.001
+https://openfontlicense.org
+
+Noto Sans HK · 2026-10-01
+https://fonts.google.com/specimen/Noto+Sans+HK
+(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603
+http://scripts.sil.org/OFL
+
+Noto Sans JP · 2026-10-01
+https://fonts.google.com/specimen/Noto+Sans+JP
+(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603
+http://scripts.sil.org/OFL
+
+Noto Sans KR · 2026-10-01
+https://fonts.google.com/specimen/Noto+Sans+KR
+(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603
+http://scripts.sil.org/OFL
+
+Noto Sans Mono · 2025-09-10
+https://fonts.google.com/specimen/Noto+Sans+Mono
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+Version 2.014
+https://scripts.sil.org/OFL
+
+Noto Sans Old Permic · 2025-09-10
+https://fonts.google.com/specimen/Noto+Sans+Old+Permic
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/old-permic)
+Version 2.001; ttfautohint (v1.8.4.7-5d5b)
+https://scripts.sil.org/OFL
+
+Noto Sans SC · 2026-10-01
+https://fonts.google.com/specimen/Noto+Sans+SC
+(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603
+http://scripts.sil.org/OFL
+
+Noto Sans TC · 2026-10-01
+https://fonts.google.com/specimen/Noto+Sans+TC
+(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603
+http://scripts.sil.org/OFL
+
+Noto Serif · 2025-09-05
+https://fonts.google.com/specimen/Noto+Serif
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+Version 2.015
+https://openfontlicense.org
+
+Noto Serif Display · 2025-09-05
+https://fonts.google.com/specimen/Noto+Serif+Display
+Copyright 2016 Google Inc. All Rights Reserved.
+Version 2.003
+http://scripts.sil.org/OFL
+
+Noto Serif HK · 2026-10-01
+https://fonts.google.com/specimen/Noto+Serif+HK
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Version 2.003-H1;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Noto Serif JP · 2026-10-01
+https://fonts.google.com/specimen/Noto+Serif+JP
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Version 2.003-H1;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Noto Serif KR · 2026-10-01
+https://fonts.google.com/specimen/Noto+Serif+KR
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Version 2.003-H1;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Noto Serif SC · 2026-10-01
+https://fonts.google.com/specimen/Noto+Serif+SC
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Version 2.003-H1;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Noto Serif TC · 2026-10-01
+https://fonts.google.com/specimen/Noto+Serif+TC
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Version 2.003-H1;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Nunito · 2025-09-16
+https://fonts.google.com/specimen/Nunito
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Version 3.602
+https://scripts.sil.org/OFL
+
+Nunito Sans · 2025-09-16
+https://fonts.google.com/specimen/Nunito+Sans
+Copyright 2016 The Nunito Sans Project Authors (https://github.com/Fonthausen/NunitoSans)
+Version 3.101;gftools[0.9.27]
+https://scripts.sil.org/OFL
+
+Oi · 2025-09-04
+https://fonts.google.com/specimen/Oi
+Copyright 2019 The Oi Project Authors (github.com/kosbarts/Oi)
+Version 4.000
+https://openfontlicense.org
+
+Old Standard TT · 2025-09-11
+https://fonts.google.com/specimen/Old+Standard+TT
+Copyright 2011 The Old Standard Project Authors (amkryukov@gmail.com)
+Version 3.000
+http://scripts.sil.org/OFL
+
+Onest · 2026-08-25
+https://fonts.google.com/specimen/Onest
+Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest)
+Version 2.001
+https://openfontlicense.org
+
+Open Sans · 2025-09-16
+https://fonts.google.com/specimen/Open+Sans
+Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)
+Version 3.003
+http://scripts.sil.org/OFL
+
+Oranienbaum · 2025-09-10
+https://fonts.google.com/specimen/Oranienbaum
+Copyright (c) 2012, Oleg Pospelov (oleg@pospelov.com), Jovanny Lemonad (lemonad@jovanny.ru), with Reserved Font Name 'Oranienbaum'
+Version 1.001; ttfautohint (v0.91) -l 8 -r 50 -G 200 -x 0 -w "gGD"
+http://scripts.sil.org/OFL
+
+Orelega One · 2025-09-16
+https://fonts.google.com/specimen/Orelega+One
+Copyright 2021 The Orelega One Project Authors (https://github.com/JapanYoshi/Orelega)
+Version 1.1 ; ttfautohint (v1.8.3)
+http://scripts.sil.org/OFL
+
+Oswald · 2025-09-11
+https://fonts.google.com/specimen/Oswald
+Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+Version 4.103;gftools[0.9.33.dev8+g029e19f]
+https://scripts.sil.org/OFL
+
+Overpass · 2025-09-02
+https://fonts.google.com/specimen/Overpass
+Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+Version 4.000
+https://scripts.sil.org/OFL
+
+Overpass Mono · 2025-09-08
+https://fonts.google.com/specimen/Overpass+Mono
+Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+Version 4.000
+https://scripts.sil.org/OFL
+
+Pacifico · 2025-09-16
+https://fonts.google.com/specimen/Pacifico
+Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+Version 3.001
+http://scripts.sil.org/OFL
+
+Pangolin · 2025-09-04
+https://fonts.google.com/specimen/Pangolin
+Copyright 2016 The Pangolin Project Authors (https://github.com/googlefonts/pangolin)
+Version 1.100
+http://scripts.sil.org/OFL
+
+Pattaya · 2025-09-08
+https://fonts.google.com/specimen/Pattaya
+Copyright (c) 2015, Cadson Demak (info@cadsondemak.com), Copyright (c) 2010, Pablo Impallari (www.impallari.com|impallari@gmail.com), Copyright (c) 2010, 2011, Alexei Vanyashin (www.cyreal.org|a@cyreal.org), with Reserved Font Name Lobster.
+Version 2.001
+http://scripts.sil.org/OFL
+
+Philosopher · 2025-09-10
+https://fonts.google.com/specimen/Philosopher
+Copyright 2011 The Philosopher Project Authors (https://github.com/alexeiva/philosopher)
+Version 2.001; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Phudu · 2025-09-08
+https://fonts.google.com/specimen/Phudu
+Copyright 2022 The Phudu Project Authors (https://github.com/duongtrtype/DTPhudu)
+Version 1.005;gftools[0.9.23]
+https://scripts.sil.org/OFL
+
+Piazzolla · 2026-06-30
+https://fonts.google.com/specimen/Piazzolla
+Copyright 2018 The Piazzolla Project Authors (https://github.com/huertatipografica/piazzolla)
+Version 2.005
+https://scripts.sil.org/OFL
+
+Pixelify Sans · 2025-09-16
+https://fonts.google.com/specimen/Pixelify+Sans
+Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+Version 1.000
+https://scripts.sil.org/OFL
+
+Play · 2025-09-10
+https://fonts.google.com/specimen/Play
+Copyright (c) 2011, Jonas Hecksher, Playtypes, e-types AS (lasse@e-types.com), with Reserved Font Name 'Play', 'Playtype', 'Playtype Sans'.
+Version 2.101; ttfautohint (v1.6)
+http://scripts.sil.org/OFL
+
+Playfair · 2025-09-10
+https://fonts.google.com/specimen/Playfair
+Copyright 2005 The Playfair Project Authors (https://github.com/clauseggers/Playfair)
+Version 2.203
+https://openfontlicense.org
+
+Playfair Display · 2025-09-11
+https://fonts.google.com/specimen/Playfair+Display
+Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display".
+Version 1.203
+http://scripts.sil.org/OFL
+
+Playfair Display SC · 2025-09-11
+https://fonts.google.com/specimen/Playfair+Display+SC
+Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display".
+Version 1.200; ttfautohint (v1.6)
+http://scripts.sil.org/OFL
+
+Playpen Sans · 2025-09-16
+https://fonts.google.com/specimen/Playpen+Sans
+Copyright 2023 The Playpen Sans Project Authors (https://github.com/TypeTogether/Playpen-Sans)
+Version 2.000
+https://openfontlicense.org
+
+Pliant · 2026-06-08
+https://fonts.google.com/specimen/Pliant
+Copyright 2025 The Pliant Project Authors (https://github.com/TheJonassss/Pliant)
+Version 1.000
+https://openfontlicense.org
+
+Plus Jakarta Sans · 2025-09-10
+https://fonts.google.com/specimen/Plus+Jakarta+Sans
+Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
+Version 2.071;gftools[0.9.30]
+https://scripts.sil.org/OFL
+
+Pochaevsk · 2025-05-30
+https://fonts.google.com/specimen/Pochaevsk
+Copyright 2025 The Pochaevsk Project Authors (https://github.com/slavonic/pochaevsk).
+Version 1.210; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Podkova · 2025-09-08
+https://fonts.google.com/specimen/Podkova
+Copyright 2011 The Podkova Project Authors (https://github.com/cyrealtype/Podkova)
+Version 2.103
+http://scripts.sil.org/OFL
+
+Poiret One · 2025-09-11
+https://fonts.google.com/specimen/Poiret+One
+Copyright (c) 2011, Denis Masharov (denis.masharov@gmail.com)
+Version 1.001
+http://scripts.sil.org/OFL
+
+Ponomar · 2025-05-30
+https://fonts.google.com/specimen/Ponomar
+Copyright 2025 The Ponomar Project Authors (https://github.com/slavonic/ponomar)
+Version 1.302; ttfautohint (v1.8.4.7-5d5b)
+
+Prata · 2025-09-16
+https://fonts.google.com/specimen/Prata
+Copyright 2011 The Prata Project Authors (contact@cyreal.org)
+Version 2.000
+http://scripts.sil.org/OFL
+
+Press Start 2P · 2025-09-16
+https://fonts.google.com/specimen/Press+Start+2P
+Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P"
+Version 3.000
+http://scripts.sil.org/OFL
+
+Prosto One · 2025-09-10
+https://fonts.google.com/specimen/Prosto+One
+Copyright (c) 2012, Jovanny Lemonad (http://www.jovanny.ru), Copyright (c) 2012, Pavel Emelyanov (zakachka2006@mail.ru), with Reserved Font Name "Prosto" and "Prosto One".
+Version 1.001
+http://scripts.sil.org/OFL
+
+PT Mono · 2025-09-08
+https://fonts.google.com/specimen/PT+Mono
+Copyright © 2010 ParaType Inc., ParaType Ltd. All rights reserved.
+Version 1.001W OFL
+http://scripts.sil.org/OFL_web
+
+PT Sans · 2025-09-04
+https://fonts.google.com/specimen/PT+Sans
+Copyright © 2009 ParaType Ltd. All rights reserved.
+Version 2.003W OFL
+http://scripts.sil.org/OFL_web
+
+PT Sans Caption · 2025-09-04
+https://fonts.google.com/specimen/PT+Sans+Caption
+Copyright © 2009 ParaType Ltd. All rights reserved.
+Version 2.004W OFL
+http://scripts.sil.org/OFL_web
+Copyright © 2009 ParaType Ltd. All rights reserved.
+Version 2.003W OFL
+http://scripts.sil.org/OFL_web
+
+PT Sans Narrow · 2025-09-04
+https://fonts.google.com/specimen/PT+Sans+Narrow
+Copyright © 2009 ParaType Ltd. All rights reserved.
+Version 2.003W OFL
+http://scripts.sil.org/OFL_web
+
+PT Serif · 2025-09-04
+https://fonts.google.com/specimen/PT+Serif
+Copyright © 2010 ParaType Ltd. All rights reserved.
+Version 1.000W OFL
+http://scripts.sil.org/OFL_web
+
+PT Serif Caption · 2025-09-10
+https://fonts.google.com/specimen/PT+Serif+Caption
+Copyright © 2010 ParaType Ltd. All rights reserved.
+Version 1.000W OFL
+http://scripts.sil.org/OFL_web
+
+Raleway · 2025-09-10
+https://fonts.google.com/specimen/Raleway
+Copyright 2010 The Raleway Project Authors (impallari@gmail.com), with Reserved Font Name "Raleway".
+Version 4.026
+http://scripts.sil.org/OFL
+
+Rampart One · 2026-10-01
+https://fonts.google.com/specimen/Rampart+One
+Copyright 2020 The Rampart Project Authors (https://github.com/fontworks-fonts/Rampart/)
+Version 1.100
+https://scripts.sil.org/OFL
+
+Recursive · 2025-09-04
+https://fonts.google.com/specimen/Recursive
+Copyright 2019 The Recursive Project Authors (github.com/arrowtype/recursive)
+Version 1.085
+
+Reggae One · 2026-10-01
+https://fonts.google.com/specimen/Reggae+One
+Copyright 2020 The Reggae Project Authors (https://github.com/fontworks-fonts/Reggae/), all rights reserved.
+Version 1.100
+https://scripts.sil.org/OFL
+
+Roboto · 2026-02-19
+https://fonts.google.com/specimen/Roboto
+Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
+Version 3.015; 2026
+https://openfontlicense.org
+
+Roboto Condensed · 2025-09-11
+https://fonts.google.com/specimen/Roboto+Condensed
+Copyright 2011 Google Inc. All Rights Reserved.
+Version 3.008; 2023
+http://www.apache.org/licenses/LICENSE-2.0
+
+Roboto Flex · 2026-11-05
+https://fonts.google.com/specimen/Roboto+Flex
+Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)
+Version 3.200;gftools[0.9.32]
+This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
+
+Roboto Mono · 2026-05-05
+https://fonts.google.com/specimen/Roboto+Mono
+Copyright 2015 The Roboto Mono Project Authors (https://github.com/googlefonts/robotomono)
+Version 3.001
+https://openfontlicense.org
+
+Roboto Serif · 2026-04-14
+https://fonts.google.com/specimen/Roboto+Serif
+Copyright 2020 The Roboto Serif Project Authors (https://github.com/googlefonts/RobotoSerif)
+Version 1.008
+http://scripts.sil.org/OFL
+
+Roboto Slab · 2025-09-08
+https://fonts.google.com/specimen/Roboto+Slab
+Copyright 2018 The Roboto Slab Project Authors (https://github.com/googlefonts/robotoslab)
+Version 2.002
+http://www.apache.org/licenses/LICENSE-2.0
+
+Rubik · 2025-09-10
+https://fonts.google.com/specimen/Rubik
+Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
+Version 2.300;gftools[0.9.30]
+https://scripts.sil.org/OFL
+
+Rubik 80s Fade · 2025-05-30
+https://fonts.google.com/specimen/Rubik+80s+Fade
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Beastly · 2025-09-04
+https://fonts.google.com/specimen/Rubik+Beastly
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Broken Fax · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Broken+Fax
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Bubbles · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Bubbles
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Burned · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Burned
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Dirt · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Dirt
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Distressed · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Distressed
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Doodle Shadow · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Doodle+Shadow
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Doodle Triangles · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Doodle+Triangles
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Gemstones · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Gemstones
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Glitch · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Glitch
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Glitch Pop · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Glitch+Pop
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Iso · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Iso
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Lines · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Lines
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Maps · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Maps
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Marker Hatch · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Marker+Hatch
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Maze · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Maze
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Microbe · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Microbe
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Mono One · 2025-09-11
+https://fonts.google.com/specimen/Rubik+Mono+One
+Copyright (c) 2013, 2014, Hubert and Fischer, Philipp Hubert (philipp@hubertfischer.com), Sebastian Fischer (sebastian@hubertfischer.com)
+Version 1.001
+http://scripts.sil.org/OFL
+
+Rubik Moonrocks · 2025-09-10
+https://fonts.google.com/specimen/Rubik+Moonrocks
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Pixels · 2025-09-08
+https://fonts.google.com/specimen/Rubik+Pixels
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Puddles · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Puddles
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Scribble · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Scribble
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Spray Paint · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Spray+Paint
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Storm · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Storm
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.201
+https://scripts.sil.org/OFL
+
+Rubik Vinyl · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Vinyl
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Rubik Wet Paint · 2025-05-30
+https://fonts.google.com/specimen/Rubik+Wet+Paint
+Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered)
+Version 2.200
+https://scripts.sil.org/OFL
+
+Ruda · 2025-09-04
+https://fonts.google.com/specimen/Ruda
+Copyright 2019 The Ruda Project Authors (https://github.com/marmonsalve/Ruda-new)
+Version 2.001
+http://scripts.sil.org/OFL
+
+Ruslan Display · 2025-06-02
+https://fonts.google.com/specimen/Ruslan+Display
+Copyright 2011 Oleg Snarsky, Denis Masharov, Vladimir Rabdu.
+Version 1.001
+https://scripts.sil.org/OFL
+
+Russo One · 2025-09-16
+https://fonts.google.com/specimen/Russo+One
+Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo"
+Version 1.001
+http://scripts.sil.org/OFL
+
+Sansation · 2025-04-23
+https://fonts.google.com/specimen/Sansation
+Copyright (c) 2011 by Bernd Montag, with Reserved Font Name 'Sansation'
+Version 1.301
+http://scripts.sil.org/OFL
+
+Sawarabi Gothic · 2026-08-25
+https://fonts.google.com/specimen/Sawarabi+Gothic
+Copyright 2016 The Sawarabi Gothic Project Authors.
+Version 20141215
+http://scripts.sil.org/OFL
+
+Scada · 2025-09-08
+https://fonts.google.com/specimen/Scada
+Copyright 2012 The Scada Project Authors (lemonad@jovanny.ru)
+Version 4.000
+http://scripts.sil.org/OFL
+
+Science Gothic · 2025-11-20
+https://fonts.google.com/specimen/Science+Gothic
+Copyright © 2025 The Science Gothic Project Authors (https://github.com/googlefonts/science-gothic/blob/main/AUTHORS.txt)
+Version 1.035
+https://openfontlicense.org
+
+Seymour One · 2025-09-16
+https://fonts.google.com/specimen/Seymour+One
+Copyright 2011 The Seymour One Project Authors (https://github.com/googlefonts/seymourFont)
+Version 1.100; ttfautohint (v1.8.4.7-5d5b);gftools[0.9.33]
+https://scripts.sil.org/OFL
+
+Shafarik · 2025-05-30
+https://fonts.google.com/specimen/Shafarik
+Copyright 2025 The Shafarik Project Authors (https://github.com/slavonic/Shafarik.git)
+Version 1.002; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Shantell Sans · 2025-09-16
+https://fonts.google.com/specimen/Shantell+Sans
+Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
+Version 1.011;[c5ecc13dd]
+https://openfontlicense.org
+
+SN Pro · 2026-01-28
+https://fonts.google.com/specimen/SN+Pro
+Copyright 2024 The SN Pro Project Authors (https://github.com/supernotes/sn-pro)
+Version 1.005
+https://openfontlicense.org
+
+Sofia Sans · 2025-09-04
+https://fonts.google.com/specimen/Sofia+Sans
+Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
+Version 4.101
+https://scripts.sil.org/OFL
+
+Sofia Sans Condensed · 2025-09-10
+https://fonts.google.com/specimen/Sofia+Sans+Condensed
+Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
+Version 4.101
+https://scripts.sil.org/OFL
+
+Sofia Sans Extra Condensed · 2025-09-11
+https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed
+Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
+Version 4.101
+https://scripts.sil.org/OFL
+
+Sofia Sans Semi Condensed · 2025-09-10
+https://fonts.google.com/specimen/Sofia+Sans+Semi+Condensed
+Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
+Version 4.101
+https://scripts.sil.org/OFL
+
+Source Code Pro · 2026-10-01
+https://fonts.google.com/specimen/Source+Code+Pro
+© 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’
+Version 1.026;hotconv 1.1.0;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Source Sans 3 · 2026-10-01
+https://fonts.google.com/specimen/Source+Sans+3
+© 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’
+Version 3.052;hotconv 1.1.0;makeotfexe 2.6.0
+http://scripts.sil.org/OFL
+
+Source Serif 4 · 2026-10-01
+https://fonts.google.com/specimen/Source+Serif+4
+© 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name ‘Source’.
+Version 4.004;hotconv 1.0.116;makeotfexe 2.5.65601
+http://scripts.sil.org/OFL
+
+Spectral · 2025-09-11
+https://fonts.google.com/specimen/Spectral
+Copyright 2017 The Spectral Project Authors (https://github.com/productiontype/Spectral)
+Version 2.005; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Spectral SC · 2025-09-02
+https://fonts.google.com/specimen/Spectral+SC
+Copyright 2017 The Spectral Project Authors (https://github.com/productiontype/Spectral)
+Version 2.005; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Stalinist One · 2025-09-02
+https://fonts.google.com/specimen/Stalinist+One
+Copyright (c) 2009-2011, Alexey Maslov, Jovanny Lemonad (lemonad@jovanny.ru), with Reserved Font Name 'Stalinist'
+Version 3.004
+http://scripts.sil.org/OFL
+
+Stick · 2026-10-01
+https://fonts.google.com/specimen/Stick
+Copyright 2020 The Stick Project Authors (https://github.com/fontworks-fonts/Stick/)
+Version 1.100
+https://scripts.sil.org/OFL
+
+STIX Two Text · 2025-09-04
+https://fonts.google.com/specimen/STIX+Two+Text
+Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts)
+Version 2.13 b171
+https://scripts.sil.org/OFL
+
+Tektur · 2025-09-16
+https://fonts.google.com/specimen/Tektur
+Copyright 2023 The Tektur Project Authors (https://www.github.com/hyvyys/Tektur)
+Version 1.005;gftools[0.9.30]
+https://scripts.sil.org/OFL
+
+Tenor Sans · 2025-09-02
+https://fonts.google.com/specimen/Tenor+Sans
+Copyright (c) 2010, 2011, Denis Masharov <denis.masharov@gmail.com>. This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+Version 1.1
+http://scripts.sil.org/OFL
+
+TikTok Sans · 2026-06-17
+https://fonts.google.com/specimen/TikTok+Sans
+Copyright 2024 TikTok Inc. (https://github.com/tiktok/TikTokSans)
+Version 4.000
+https://openfontlicense.org
+
+Tinos · 2026-05-19
+https://fonts.google.com/specimen/Tinos
+Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)
+Version 1.340; ttfautohint (v1.8.4.16-eb64)
+https://openfontlicense.org
+
+Tiny5 · 2026-10-28
+https://fonts.google.com/specimen/Tiny5
+Copyright 2026 The Tiny5 Project Authors (https://github.com/Gissio/font_Tiny5)
+Version 2.007
+https://openfontlicense.org
+
+Tiny5 Duo · 2026-10-28
+https://fonts.google.com/specimen/Tiny5+Duo
+Copyright 2026 The Tiny5 Project Authors (https://github.com/Gissio/font_tiny5)
+Version 2.007
+https://openfontlicense.org
+
+Train One · 2026-10-01
+https://fonts.google.com/specimen/Train+One
+Copyright 2020 The Train Project Authors (https://github.com/fontworks-fonts/Train/)
+Version 1.100
+https://scripts.sil.org/OFL
+
+Triodion · 2025-05-30
+https://fonts.google.com/specimen/Triodion
+Copyright 2025 The Triodion Project Authors (https://github.com/slavonic/Triodion).
+Version 1.202; ttfautohint (v1.8.4.7-5d5b)
+https://openfontlicense.org
+
+Tuffy · 2025-04-23
+https://fonts.google.com/specimen/Tuffy
+Copyright (c) 2011, Thatcher Ulrich (http://tulrich.com), Karoly Barta, Michael Everson (http://www.evertype.com), with Reserved Font Name "Tuffy"
+Version 1.272; ttfautohint (v1.6)
+Copyright (c) 2011, Thatcher Ulrich (http://tulrich.com), Karoly Barta, Michael Everson (http://www.evertype.com), with Reserved Font Name "Tuffy"
+Version 001.271
+http://scripts.sil.org/OFL
+
+Ubuntu · 2025-09-02
+https://fonts.google.com/specimen/Ubuntu
+Copyright 2011 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0
+0.83
+
+Ubuntu Condensed · 2025-09-02
+https://fonts.google.com/specimen/Ubuntu+Condensed
+Copyright 2011 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0
+0.83
+
+Ubuntu Mono · 2025-09-02
+https://fonts.google.com/specimen/Ubuntu+Mono
+Copyright 2011 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0
+Version 0.80
+
+Ubuntu Sans · 2025-09-02
+https://fonts.google.com/specimen/Ubuntu+Sans
+Copyright 2011, 2022, 2023 Canonical Ltd. Licensed under the Ubuntu Font Licence 1.0
+Version 1.006
+https://ubuntu.com/legal/font-licence
+
+Ubuntu Sans Mono · 2025-09-02
+https://fonts.google.com/specimen/Ubuntu+Sans+Mono
+Copyright 2011, 2022, 2023 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0
+Version 1.006
+https://ubuntu.com/legal/font-licence
+
+Unbounded · 2025-09-11
+https://fonts.google.com/specimen/Unbounded
+Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
+Version 1.701;gftools[0.9.28.dev5+ged2979d]
+https://scripts.sil.org/OFL
+
+Underdog · 2025-09-10
+https://fonts.google.com/specimen/Underdog
+Copyright (c) 2012, Sergey Steblina (sergey@steblina.com), Jovanny Lemonad (lemonad@jovanny.ru), with Reserved Font Name 'Underdog'
+Version 1.001; ttfautohint (v0.9)
+http://scripts.sil.org/OFL
+
+UoqMunThenKhung · 2026-10-01
+https://fonts.google.com/specimen/UoqMunThenKhung
+Copyright 2025 The UoqMunThenKhung Project Authors (https://github.com/MoonlitOwen/ThenKhung)
+Version 1.197
+https://openfontlicense.org
+
+Viaoda Libre · 2025-09-08
+https://fonts.google.com/specimen/Viaoda+Libre
+Copyright 2020 The Viaodalibre Project Authors (https://github.com/bettergui/ViaodaLibre)
+Version 2.000
+http://scripts.sil.org/OFL
+
+Victor Mono · 2025-09-04
+https://fonts.google.com/specimen/Victor+Mono
+Copyright 2023 The Victor Mono Project Authors (https://github.com/rubjo/victor-mono-font)
+Version 1.561;gftools[0.9.30]
+https://scripts.sil.org/OFL
+
+Vollkorn · 2025-09-11
+https://fonts.google.com/specimen/Vollkorn
+Copyright 2018 The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface)
+Version 5.001
+http://scripts.sil.org/OFL
+
+Vollkorn SC · 2025-09-11
+https://fonts.google.com/specimen/Vollkorn+SC
+Copyright 2017 The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface)
+Version 4.015
+http://scripts.sil.org/OFL
+
+WDXL Lubrifont JP N · 2026-10-01
+https://fonts.google.com/specimen/WDXL+Lubrifont+JP+N
+Copyright 2025 The WDXL Lubrifont Project Authors (https://github.com/NightFurySL2001/WD-XL-font)
+Version 2.001;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+WDXL Lubrifont SC · 2026-10-01
+https://fonts.google.com/specimen/WDXL+Lubrifont+SC
+Copyright 2025 The WDXL Lubrifont Project Authors (https://github.com/NightFurySL2001/WD-XL-font)
+Version 2.001;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+WDXL Lubrifont TC · 2026-10-01
+https://fonts.google.com/specimen/WDXL+Lubrifont+TC
+Copyright 2025 The WDXL Lubrifont Project Authors (https://github.com/NightFurySL2001/WD-XL-font)
+Version 2.001;hotconv 1.1.1;makeotfexe 2.6.0
+https://openfontlicense.org
+
+Wix Madefor Display · 2025-09-10
+https://fonts.google.com/specimen/Wix+Madefor+Display
+Copyright 2021 The Wix Madefor Project Authors (https://github.com/wix/wixmadefor/)
+Version 3.100
+https://scripts.sil.org/OFL
+
+Wix Madefor Text · 2025-09-10
+https://fonts.google.com/specimen/Wix+Madefor+Text
+Copyright 2021 The Wix Madefor Project Authors (https://github.com/wix/wixmadefor/)
+Version 3.100
+https://scripts.sil.org/OFL
+
+Xmind · 2026-10-27
+https://fonts.google.com/specimen/Xmind
+Copyright 2025 The Xmind Project Authors (https://github.com/lamzhonghang/xmind)
+Version 1.001
+https://openfontlicense.org
+
+Yanone Kaffeesatz · 2026-06-30
+https://fonts.google.com/specimen/Yanone+Kaffeesatz
+Copyright 2010 The Yanone Kaffeesatz Project Authors (https://github.com/yanone/kaffeesatz)
+Version 2.003
+https://scripts.sil.org/OFL
+
+Yeseva One · 2025-09-16
+https://fonts.google.com/specimen/Yeseva+One
+Copyright 2012 The Yeseva One Project Authors (lemonad@jovanny.ru), with Reserved Font Name "Yeseva".
+Version 2.000
+http://scripts.sil.org/OFL
+
+Yomogi · 2026-10-27
+https://fonts.google.com/specimen/Yomogi
+Copyright 2020 The Yomogi Project Authors (https://github.com/satsuyako/YomogiFont), all rights reserved.
+Version 3.206
+https://openfontlicense.org
+
+Ysabeau · 2025-09-11
+https://fonts.google.com/specimen/Ysabeau
+Copyright 2023 The Ysabeau Project Authors (https://github.com/CatharsisFonts/Ysabeau)
+Version 2.002
+https://scripts.sil.org/OFL
+
+Ysabeau Infant · 2025-09-16
+https://fonts.google.com/specimen/Ysabeau+Infant
+Copyright 2023 The Ysabeau Project Authors (https://github.com/CatharsisFonts/Ysabeau)
+Version 2.002; featfreeze: ss01,ss02,lnum
+https://scripts.sil.org/OFL
+
+Ysabeau Office · 2025-09-10
+https://fonts.google.com/specimen/Ysabeau+Office
+Copyright 2023 The Ysabeau Project Authors (https://github.com/CatharsisFonts/Ysabeau)
+Version 2.002; featfreeze: tnum,lnum,ss02
+https://scripts.sil.org/OFL
+
+Ysabeau SC · 2025-09-16
+https://fonts.google.com/specimen/Ysabeau+SC
+Copyright 2023 The Ysabeau Project Authors (https://github.com/CatharsisFonts/Ysabeau)
+Version 2.002; featfreeze: smcp
+https://scripts.sil.org/OFL
+
+Yuji Boku · 2026-10-01
+https://fonts.google.com/specimen/Yuji+Boku
+Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+Version 3.002
+https://scripts.sil.org/OFL
+
+Yuji Mai · 2026-10-01
+https://fonts.google.com/specimen/Yuji+Mai
+Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+Version 3.002
+https://scripts.sil.org/OFL
+
+Yuji Syuku · 2026-10-01
+https://fonts.google.com/specimen/Yuji+Syuku
+Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+Version 3.002
+https://scripts.sil.org/OFL
+
+Zen Antique · 2026-10-01
+https://fonts.google.com/specimen/Zen+Antique
+Copyright 2021 The Zen Antique Project Authors (https://github.com/googlefonts/zen-antique)
+Version 1.001
+https://scripts.sil.org/OFL
+
+Zen Antique Soft · 2026-10-01
+https://fonts.google.com/specimen/Zen+Antique+Soft
+Copyright 2021 The Zen Antique Project Authors (https://github.com/googlefonts/zen-antique)
+Version 1.001
+https://scripts.sil.org/OFL
+
+Zen Kaku Gothic Antique · 2026-10-01
+https://fonts.google.com/specimen/Zen+Kaku+Gothic+Antique
+Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic)
+Version 1.002
+https://scripts.sil.org/OFL
+
+Zen Kaku Gothic New · 2026-10-01
+https://fonts.google.com/specimen/Zen+Kaku+Gothic+New
+Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic)
+Version 1.002
+https://scripts.sil.org/OFL
+
+Zen Kurenaido · 2026-10-01
+https://fonts.google.com/specimen/Zen+Kurenaido
+Copyright 2021 The Zen Kurenaido Project Authors (https://github.com/googlefonts/zen-kurenaido)
+Version 1.001
+https://scripts.sil.org/OFL
+
+Zen Maru Gothic · 2026-10-01
+https://fonts.google.com/specimen/Zen+Maru+Gothic
+Copyright 2021 The Zen Maru Gothic Authors (https://github.com/googlefonts/zen-marugothic)
+Version 1.002
+https://scripts.sil.org/OFL
+Copyright 2021 The Zen Maru Gothic Authors (https://github.com/googlefonts/zen-marugothic)
+Version 1.001
+https://scripts.sil.org/OFL
+
+Zen Old Mincho · 2026-10-01
+https://fonts.google.com/specimen/Zen+Old+Mincho
+Copyright 2021 The Zen Old Mincho Project Authors (https://github.com/googlefonts/zen-oldmincho)
+Version 1.500
+https://scripts.sil.org/OFL
