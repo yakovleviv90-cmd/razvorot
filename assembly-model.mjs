@@ -1,5 +1,6 @@
 import { bounds, rect } from './geometry.mjs';
 import { foldingCartonAssembly } from './folding-carton.mjs';
+import { flexibleAssembly } from './flexible-assembly.mjs';
 
 const radians = Math.PI / 180;
 const palette = ['#d7c6a9', '#c3ae8b', '#d2bd9b', '#bca782'];
@@ -40,10 +41,10 @@ function sheetPanels(paths, area, end) {
   return panels;
 }
 
-function sheetModel(paths) {
+function sheetModel(paths, note = 'Деталь остаётся плоской после изготовления.') {
   const area = bounds(paths);
   const span = Math.max(area.width, area.height);
-  return { grade: 'flat', note: 'Деталь остаётся плоской после изготовления.', steps: ['Развёртка'],
+  return { grade: 'flat', note, steps: ['Развёртка'],
     flatSpan: span, closedSpan: span, panels: sheetPanels(paths, area) };
 }
 
@@ -142,117 +143,24 @@ function volumeModel(paths, span, centerZ, note, closed, label = 'Вид пос�
     panels: [...sheetPanels(paths, area, 0), ...closed.map(panel => ({ ...panel, visibleFrom: 1 }))] };
 }
 
-function solid(w, h, d, sources = {}, { openTop = false, window, backInverted = false } = {}) {
+function solid(w, h, d, sources = {}, { openTop = false } = {}) {
   const a = -w / 2, b = -h / 2;
   const panel = (id, w, h, x, y, z, tint, rotation = {}) => ({ id, w, h, tint,
     texture: sources[id], poses: [pose(0, x, y, z, rotation)] });
   const result = [
     panel('лицо', w, h, a, b, 0, palette[0]),
     panel('правый-бок', d, h, -a, b, 0, palette[1], { ry: 90 }),
-    panel('оборот', w, h, backInverted ? a : -a, backInverted ? -b : b, -d, palette[2], backInverted ? { rx: 180 } : { ry: 180 }),
+    panel('оборот', w, h, -a, b, -d, palette[2], { ry: 180 }),
     panel('левый-бок', d, h, a, b, -d, palette[3], { ry: -90 }),
     panel('дно', w, d, a, -b, 0, palette[1], { rx: -90 }),
   ];
   if (!openTop) result.push(panel('верх', w, d, a, b, -d, palette[1], { rx: 90 }));
-  if (window) {
-    result[0].clip = outlineClip([rect('cut', 0, 0, w, h), window], 0, 0);
-    result.push({ ...panel('прозрачное-окно', bounds([window]).width, bounds([window]).height,
-      a + bounds([window]).left, b + bounds([window]).top, -.05, 'rgba(230,239,237,.28)'), clip: outlineClip([window],
-        bounds([window]).left, bounds([window]).top) });
-  }
   return result;
 }
 
 function sourceRect(path) {
   const a = bounds([path]);
   return texture(a.left, a.top, a.width, a.height);
-}
-
-function standingPouch(p, paths) {
-  const { w, h, d, seal, zip, windowX, windowY, windowW, windowH } = p;
-  const halfWidth = w / 2, top = -h / 2;
-  const topDepth = d * .13, inset = (d - topDepth) / 2;
-  const sheetHeight = Math.hypot(h, inset);
-  const tilt = Math.atan2(inset, h) / radians;
-  const v = y => y * sheetHeight / h;
-  const [frontSource, backSource, bottomSource] = paths.map(sourceRect);
-  const window = windowW ? rect('cut', windowX, v(windowY), windowW, v(windowH)) : undefined;
-  const frontClip = window ? outlineClip([rect('cut', 0, 0, w, sheetHeight), window], 0, 0) : undefined;
-  const sideInset = 100 * inset / d;
-  const sideClip = polygon([[sideInset, 0], [100 - sideInset, 0], [100, 100], [0, 100]]);
-  const panels = [
-    { id: 'лицо', w, h: sheetHeight, tint: palette[0], texture: frontSource, clip: frontClip,
-      poses: [pose(0, -halfWidth, top, -inset, { rx: tilt })] },
-    { id: 'оборот', w, h: sheetHeight, tint: palette[2], texture: backSource,
-      poses: [pose(0, halfWidth, top, -d + inset, { rx: -tilt, ry: 180 })] },
-    { id: 'правый-бок', w: d, h, tint: palette[1], clip: sideClip,
-      poses: [pose(0, halfWidth, top, 0, { ry: 90 })] },
-    { id: 'левый-бок', w: d, h, tint: palette[3], clip: sideClip,
-      poses: [pose(0, -halfWidth, top, -d, { ry: -90 })] },
-    { id: 'дно', w, h: d, tint: palette[1], texture: bottomSource,
-      poses: [pose(0, -halfWidth, h / 2, 0, { rx: -90 })] },
-    { id: 'верхний-шов', w, h: topDepth, tint: palette[1],
-      poses: [pose(0, -halfWidth, top, -d + inset, { rx: 90 })] },
-  ];
-  if (window) {
-    panels.push({ id: 'прозрачное-окно', parent: 'лицо', w: windowW, h: v(windowH),
-      tint: 'rgba(230,239,237,.28)', poses: [pose(0, windowX, v(windowY), -.05)] });
-  }
-  if (zip) {
-    for (const parent of ['лицо', 'оборот']) {
-      panels.push({ id: `застёжка-${parent}`, parent, w: w - 2 * seal, h: Math.min(1, seal / 2),
-        tint: 'rgba(110,94,70,.36)', poses: [pose(0, seal, v(zip), .12)] });
-    }
-  }
-  return volumeModel(paths, Math.max(w, h, d), -d / 2, window
-    ? 'Условная форма стоящего пакета с прозрачным окном. Фальцы, сварку и форму после наполнения проверь на образце.'
-    : 'Условная форма стоящего пакета. Фальцы, сварку и форму после наполнения проверь на образце.', panels);
-}
-
-function flexible(id, p, paths, geometry) {
-  let { w, h, d } = p;
-  const source = paths.map(sourceRect);
-  let sources, window, backInverted = false;
-  switch (id) {
-    case 'flowpack-lap':
-      d = p.depth;
-      sources = { 'лицо': texture(0, p.end, w, h), 'оборот': texture(w + d, p.end, w, h),
-        'правый-бок': texture(w, p.end, d, h), 'левый-бок': texture(2 * w + d, p.end, d, h) };
-      backInverted = true;
-      break;
-    case 'sachet-3':
-      d = Math.min(w, h) / 15;
-      sources = { 'лицо': texture(0, 0, w, h), 'оборот': texture(0, h, w, h) };
-      backInverted = true;
-      break;
-    case 'sachet-4':
-      d = Math.min(w, h) / 15;
-      sources = { 'лицо': source[0], 'оборот': source[1] };
-      break;
-    case 'paperbag-gusset':
-      d = p.sides;
-      sources = { 'лицо': texture(0, 0, w, h), 'оборот': texture(w + d, 0, w, h),
-        'правый-бок': texture(w, 0, d, h), 'левый-бок': texture(2 * w + d, 0, d, h) };
-      break;
-    case 'abc-center':
-      sources = { 'лицо': texture(p.seal + w / 2 + d, 0, w, h),
-        'левый-бок': texture(p.seal + w / 2, 0, d, h), 'правый-бок': texture(p.seal + 1.5 * w + d, 0, d, h) };
-      break;
-    case 'abc-stabilo':
-      sources = { 'лицо': source[0], 'левый-бок': source[1], 'оборот': source[2], 'правый-бок': source[3] };
-      break;
-    case 'abc-quad':
-      sources = { 'лицо': source[0], 'оборот': source[1], 'левый-бок': source[2], 'правый-бок': source[3], 'дно': source[4] };
-      break;
-    default:
-      sources = { 'лицо': source[0], 'оборот': source[1], 'дно': source[2] };
-      if (id === 'abc-handle') window = geometry.paths.find(path => path.role === 'noPrint');
-  }
-  const note = id === 'abc-handle' ? 'Показан условный объём. Видна зона ручки, контур вырубки уточни по чертежу.' :
-    id === 'abc-center' ? 'Показан условный объём. Задний шов объединяет два края полотна, оформление оборота смотри на развёртке.' :
-    'Показан примерный объём в раскрытом виде. Форму мягкого материала, фальцы и швы уточни на образце.';
-  return volumeModel(paths, Math.max(w, h, d), -d / 2, note,
-    solid(w, h, d, sources, { openTop: id === 'paperbag-gusset', window, backInverted }));
 }
 
 function constructedBox(id, p, paths) {
@@ -484,8 +392,6 @@ export function assemblyModel(id, values, geometry) {
   if (id === 'envelope-side') return envelope(values);
   if (id === 'partition-grid') return partition(values, paths);
   if (id.startsWith('gost-9142-a-') || id === 'rigid-base-and-lid') return constructedBox(id, values, paths);
-  if (id === 'abc-doy' || id === 'abc-doy-window') return standingPouch(values, paths);
-  if (['flowpack-lap', 'sachet-3', 'sachet-4', 'paperbag-gusset', 'abc-center', 'abc-stabilo', 'abc-quad',
-    'abc-handle'].includes(id)) return flexible(id, values, paths, geometry);
-  return sheetModel(paths);
+  const flexible=flexibleAssembly(id,values,paths);
+  return flexible?.panels ? flexible : sheetModel(paths,flexible?.limit);
 }

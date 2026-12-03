@@ -105,16 +105,26 @@ function uprightPouch(id, p) {
   const valve = p.valve ? [[backX + (w - p.valve) / 2, p.valveY - p.valve / 2, p.valve, p.valve]] : [];
   const handle = id === 'abc-handle' ? [seal + 5, p.handleHeight] : null;
   const from = handle ? Math.max(top, handle[0] + handle[1] + x) : top;
-  const zones = [
-    zone('front', 'Лицо', frontX + x, from, width, h - from - x, 0, 0, null, window),
-    zone('back', 'Оборот', backX + x, from, width, h - from - x, 0, 0, null, valve),
-  ];
+  const frontZone=zone('front','Лицо',frontX+x,from,width,h-from-x,0,0,null,window);
+  const backZone=zone('back','Оборот',backX+x,from,width,h-from-x,0,0,null,valve);
+  const paperTop=Math.max(seal,zip);
+  frontZone.background=[frontX+seal,paperTop,w-2*seal,h-seal-paperTop];
+  backZone.background=[backX+seal,paperTop,w-2*seal,h-seal-paperTop];
+  const zones=[frontZone,backZone];
   for (const panel of zones) panel.holeMargin = Math.max(2, safe);
   if (id === 'abc-quad' || id === 'abc-stabilo') {
     const left = id === 'abc-quad' ? 2 * (w + gap) : w + gap;
     const right = id === 'abc-quad' ? left + d + gap : backX + w + gap;
-    zones.push(zone('side', 'Левый бок', left + x, x, d - 2 * x, h - 2 * x, 0, 0),
-      zone('side', 'Правый бок', right + x, x, d - 2 * x, h - 2 * x, 0, 0));
+    const leftZone=zone('side','Левый бок',left+x,x,d-2*x,h-2*x,0,0);
+    const rightZone=zone('side','Правый бок',right+x,x,d-2*x,h-2*x,0,0);
+    leftZone.background=[left+seal,seal,d-2*seal,h-2*seal];
+    rightZone.background=[right+seal,seal,d-2*seal,h-2*seal];
+    zones.push(leftZone,rightZone);
+  }
+  if (id!=='abc-stabilo') {
+    const bottom=zone('bottom','Дно',x,h+gap+x,w-2*x,d-2*x,0,0);
+    bottom.background=[seal,h+gap+seal,w-2*seal,d-2*seal];
+    zones.push(bottom);
   }
   return zones;
 }
@@ -180,8 +190,14 @@ export function printZones(id, p, g) {
     }
     case 'abc-center': {
       const { d, safe, seal } = p, pad = Math.max(2, safe);
-      return [zone('front', 'Лицо', seal + w / 2 + d + pad, seal + pad, w - 2 * pad, h - 2 * (seal + pad), 0, 0),
-        zone('back', 'Половина оборота', seal + pad, seal + pad, w / 2 - 2 * pad, h - 2 * (seal + pad), 0, 0)];
+      const face=(key,name,x,width)=>{
+        const part=zone(key,name,x+pad,seal+pad,width-2*pad,h-2*(seal+pad),0,0);
+        part.background=[x,seal,width,h-2*seal];
+        return part;
+      };
+      return [face('front','Лицо',seal+w/2+d,w),face('back','Половина оборота',seal,w/2),
+        face('side','Левый бок',seal+w/2,d),face('side','Правый бок',seal+1.5*w+d,d),
+        face('back-half','Вторая половина оборота',seal+1.5*w+2*d,w/2)];
     }
     case 'abc-reel': return Array.from({ length: p.count }, (_, i) =>
       zone('front', 'Повтор ' + (i + 1), p.edge, i * p.repeat, w - 2 * p.edge, p.repeat));

@@ -7,14 +7,12 @@ import { directionPlan } from './artwork-directions.mjs';
 import { surfaceDirection } from './artwork-surface-directions.mjs';
 import { cleanPrintColor, colorForExport, defaultPrintColor, outputInk, resolvePalette } from './print-color.mjs';
 import { QrCode, QrSegment } from './artwork-qr.mjs';
+import { styles } from './artwork-palettes.mjs';
+import { panelDirection, panelPresets } from './artwork-panel-directions.mjs';
 
 export const artworkVersion = 1;
 const generatedByGeometry = new WeakMap();
-export const styles = [
-  { id: 'plain', name: 'Чёрным по белому', ink: '#161616', accent: '#a7a7a7', paper: '#ffffff', headline: 1 },
-  { id: 'store', name: 'Синий и молочный', ink: '#172e4a', accent: '#83a4bf', paper: '#fbf8ee', headline: .92 },
-  { id: 'warm', name: 'Кирпичный и кремовый', ink: '#512619', accent: '#bf7559', paper: '#fff2de', headline: 1.13 },
-];
+export { styles };
 
 export const fields = [
   ['title','Название продукта',140], ['description','Короткое описание',260], ['details','Реквизиты и технический текст',680],
@@ -24,7 +22,7 @@ export const fields = [
 export const warehouse = id => id.startsWith('gost-9142-a');
 export function presetsFor(id) {
   const layouts = composedPresets(id);
-  return id === 'partition-grid' ? layouts : [...layouts,{ id:'blank',name:'Бланк для заполнения' }];
+  return id === 'partition-grid' ? layouts : [...layouts,...panelPresets,{ id:'blank',name:'Бланк для заполнения' }];
 }
 
 function composedPresets(id) {
@@ -36,7 +34,8 @@ function composedPresets(id) {
     const name = id.endsWith('2.4') ? 'Название на стенках' : 'Название на двух сторонах';
     const variants = [{ id: 'repeat', name }, { id: 'info', name: 'Название и складская отметка' }];
     if (id === 'gost-9142-a') variants.push({ id:'warehouse-form', name:'Бланк и складской код' },
-      { id:'cover-type', name:'Крупное название' }, { id:'cover-wrap', name:'Рисунок через сгиб' });
+      { id:'cover-type', name:'Крупное название' }, { id:'cover-wrap', name:'Рисунок через сгиб' },
+      { id:'cover-band', name:'Полоса вокруг короба' });
     return variants;
   }
   if (id==='abc-doy-window') return [{id:'repeat',name:'Название над окном'},{id:'info',name:'Лицо и информация'},
@@ -244,9 +243,19 @@ function available(z, padding, againstHoles) {
   return rooms.filter(a => a.w > 0 && a.h > 0).sort((a,b) => b.w * b.h - a.w * a.h);
 }
 
-function designSurface(z) {
+function designSurface(z, edge = Math.min(1.5,z.width*.04,z.height*.04)) {
   if (z.surface) return z.surface;
-  return available(z, Math.min(1.5,z.width*.04,z.height*.04), z.holeMargin ?? 2).flatMap(a => mapCommands(polygonRect(a.x,a.y,a.w,a.h), (x,y) => toWorld(z,x,y)));
+  return available(z,edge,z.holeMargin??2).flatMap(a=>mapCommands(polygonRect(a.x,a.y,a.w,a.h),(x,y)=>toWorld(z,x,y)));
+}
+
+function backgroundSurface(z) {
+  if (!z.background) return designSurface(z,0);
+  let rooms=[area(...z.background)];
+  for (const [x,y,w,h] of z.holes??[]) {
+    const margin=z.holeMargin??2;
+    rooms=rooms.flatMap(room=>subtract(room,[x-margin,y-margin,w+2*margin,h+2*margin]));
+  }
+  return rooms.flatMap(({x,y,w,h})=>polygonRect(x,y,w,h));
 }
 
 function graphicTargets(id, zones, geometry, values) {
@@ -265,6 +274,7 @@ function graphicTargets(id, zones, geometry, values) {
     individual[0].clip=clip;
     individual[0].bleed=bleed;
   }
+  if (id==='abc-center') clip=polygonRect(values.seal,values.seal,2*(values.w+values.d),values.h-2*values.seal);
   if (['gost-9142-a','gost-33781-b-II-2'].includes(id)) {
     const walls=zones.filter(zone=>zone.key!=='lid');
     const first=walls[0],last=walls.at(-1);
@@ -309,18 +319,18 @@ function rotateBlock(item, turn) {
     item.draw().map(item=>({...item,commands:mapCommands(item.commands,point)})) };
 }
 
+function logoBlock(logo,width,height,ink,{widthRatio=.65,heightRatio=.16,sourceLimit=45}={}) {
+  const {area:box,turn=0}=logo;
+  const availableWidth=turn%180 ? height : width, availableHeight=turn%180 ? width : height;
+  const scale=Math.min(availableWidth*widthRatio/box.width,availableHeight*heightRatio/box.height,sourceLimit/box.width);
+  if (!Number.isFinite(scale)||scale*box.height<2) throw new Error('Логотип слишком мал на этой панели.');
+  const w=box.width*scale, h=box.height*scale;
+  return rotateBlock({w,h,draw:()=>logo.paths.map(item=>
+    fill(ink,mapCommands(item.commands,(x,y)=>[(x-box.left)*scale,(y-box.top)*scale]),undefined,item.evenOdd))},turn);
+}
+
 function blockContent(content, logos, width, height, style, center, manual, barcodeType, blank, fonts, turns, heading = {}) {
-  const items = [];
-  for (const logo of logos) {
-    const box = logo.area;
-    const turn = logo.turn ?? 0;
-    const availableWidth = turn%180 ? height : width, availableHeight = turn%180 ? width : height;
-    const scale = Math.min(availableWidth * .65 / box.width, availableHeight * .16 / box.height, 45 / box.width);
-    if (!Number.isFinite(scale) || scale * box.height < 2) throw new Error('Логотип слишком мал на этой панели.');
-    const w = box.width * scale, h = box.height * scale;
-    items.push(rotateBlock({ w,h,draw: () => logo.paths.map(item =>
-      fill(style.ink, mapCommands(item.commands, (x,y) => [(x-box.left)*scale,(y-box.top)*scale]), undefined, item.evenOdd)) },turn));
-  }
+  const items=logos.map(logo=>logoBlock(logo,width,height,style.ink));
   const addText = (text, weight, size, key) => {
     if (!text) return;
     const turn = quarterTurn(turns[key]);
@@ -446,7 +456,8 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
   const graphic=form ? 'none' : settings.pattern;
   const coverage=graphic==='none' ? undefined :
     targets.find(target=>target.id===settings.graphicTarget)??(direction?targets[0]:undefined);
-  const issues=[], issueZones=[], warnings=[], warningZones=[], backgrounds=[], generated=[], pasted=[], print=[], replace=new Set();
+  const panelPreset=panelPresets.some(({id})=>id===settings.preset);
+  const issues=[], issueZones=[], warnings=[], warningZones=[], backgrounds=[], generated=[], decorations=[], pasted=[], print=[], replace=new Set();
   const activeGraphics=form ? [] : parsedGraphics.filter(item=>item.on);
   for (const item of activeGraphics) {
     let target=targets.find(target=>target.id===item.target);
@@ -476,15 +487,11 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     issues.push(z.name+'. '+message);
     if (!issueZones.some(zone=>zone.name===z.name)) issueZones.push({name:z.name,commands:designSurface(z)});
   }
-  if (specialized&&targets[0]) backgrounds.push(fill(style.paper,targets[0].clip));
   function drawGraphic(clip) {
     const commands=generatedGraphic(geometry,clip,graphic,settings);
     if (commands.length) generated.push(fill(style.accent,commands,clip,true));
   }
-  if (coverage) {
-    backgrounds.push(fill(style.paper,coverage.clip));
-    drawGraphic(coverage.clip);
-  }
+  if (coverage) drawGraphic(coverage.clip);
 
   const allowed=key=>!blank && (!codedForm||['barcode','qr'].includes(key)) && (warehouse(id)||!['batch','quantity'].includes(key));
   const content=Object.fromEntries(fields.filter(([key])=>allowed(key)).map(([key])=>
@@ -492,6 +499,16 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
       key==='qr' ? settings.content[key] : settings.content[key].normalize('NFC').trim()]));
   const manual=form||warehouse(id)&&settings.manual;
   const logos=form ? [] : parsedLogos.filter(logo=>logo.on);
+  const wantsBackground=!form && (settings.style!=='plain'||config.inks.paper||direction||panelPreset||graphic!=='none'||
+    Object.values(content).some(Boolean)||logos.length||pasted.length||manual);
+  const backgroundTarget=targets[0];
+  if (wantsBackground && backgroundTarget) {
+    const sharedClip=['cup-artwork','label-cone','label-cylinder','bottle-wrap','jar-wrap',
+      'gost-9142-a','gost-33781-b-II-2','abc-center'].includes(id);
+    const paper=sharedClip ? [...backgroundTarget.clip,...zones.filter(zone=>!backgroundTarget.zones.includes(zone)).flatMap(backgroundSurface)]
+      : zones.flatMap(backgroundSurface);
+    if (paper.length) backgrounds.push(fill(style.paper,paper));
+  }
   const repeat=id==='abc-reel';
   const panelTargets=new Map(targets.filter(target=>isPanel(target.id)).map(target=>[target.id,target.zones[0]]));
   for (const [key,label] of fields) {
@@ -522,16 +539,33 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     const clip=designSurface(z);
     const panelGraphic=!coverage&&graphic!=='none'&&(z.key!=='lid'||hasContent);
     if (clip.length && !coverage?.zones.includes(z) && (hasContent||panelGraphic)) {
-      backgrounds.push(fill(style.paper,clip));
+      if (!wantsBackground) backgrounds.push(fill(style.paper,clip));
       if (panelGraphic) drawGraphic(clip);
     }
-    if (!hasContent) continue;
+    if (!hasContent&&(!panelPreset||z!==front)) continue;
     let rooms = available(z,z.inset,z.holeMargin??2);
     if (direction?.rooms.has(z) || (specialized&&(z===front||z===back))) {
       const room=direction.rooms.get(z);
       rooms = room&&room.w>0&&room.h>0 ? [room] : [];
     }
     if (id==='abc-doy-window' && face) rooms=rooms.filter(room=>z.y+room.y+room.h<=values.windowY);
+    const panelLayout=panelPreset && z===front && rooms[0] && panelDirection(settings.preset,rooms[0],style);
+    if (panelLayout) {
+      const safe=backgroundSurface(z), logoRoom=panelLayout.logoRoom;
+      if (logoRoom&&panelLogos.length) {
+        try {
+          const symbol=logoBlock(panelLogos.shift(),logoRoom.w,logoRoom.h,style.ink,
+            {widthRatio:.86,heightRatio:.82,sourceLimit:90});
+          const x=logoRoom.x+(logoRoom.w-symbol.w)/2, y=logoRoom.y+(logoRoom.h-symbol.h)/2;
+          decorations.push(...symbol.draw().map(item=>({...item,
+            commands:mapCommands(item.commands,(u,v)=>toWorld(z,x+u,y+v)),clip:safe})));
+        } catch (reason) { report(z,reason.message); }
+      } else {
+        decorations.push(...panelLayout.art.map(item=>fill(item.color,mapCommands(item.commands,(x,y)=>toWorld(z,x,y)),safe,item.evenOdd)));
+      }
+      rooms=[panelLayout.room];
+    }
+    if (!hasContent) continue;
     let error = new Error('В печатной зоне мало места. Измени размеры или положение окна.');
     let placed=false;
     for (const room of rooms) {
@@ -539,7 +573,7 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
       const pad=underGraphic ? Math.min(3,room.w*.06,room.h*.06) : 0;
       try {
         const centeredWrap=z===front && ['cup-artwork','label-cone','label-cylinder','bottle-wrap','jar-wrap'].includes(id);
-        const center=!form && (centeredWrap||(!direction&&(settings.preset!=='info'||repeat)));
+        const center=!form && (centeredWrap||(!direction&&((!panelPreset&&settings.preset!=='info')||repeat||z===front&&panelPreset)));
         const w=room.w-2*pad, h=room.h-2*pad;
         const placedItems=blockContent(data,panelLogos,w,h,style,center,manual&&showInfo,settings.barcodeType,
           form&&showInfo,fonts,settings.rotations??{},{ cover:!!direction&&z===front, wrap:settings.preset==='cover-wrap'&&z===front,
@@ -552,9 +586,9 @@ export function composeArtwork(id, values, geometry, settings, parsedLogos = [],
     }
     if (!placed) report(z,error.message);
   }
-  const authored=(graphic==='none'||settings.preset==='cover-type' ? direction?.art??[] : [])
+  const authored=(graphic==='none'||settings.preset==='cover-type'||settings.preset==='cover-band' ? direction?.art??[] : [])
     .map(item=>fill(item.color,item.commands,item.clip,item.evenOdd));
-  const artwork=[...backgrounds,...authored,...generated,...pasted,...print].filter(item=>item.paint?.kind!=='none');
+  const artwork=[...backgrounds,...generated,...authored,...decorations,...pasted,...print].filter(item=>item.paint?.kind!=='none');
   if (colors.paper.kind==='none'&&(content.barcode||content.qr)&&config.mode==='print'&&colors.codePaper.kind!=='spot') {
     warnings.push('На прозрачном фоне проверь подложку для кодов. Если нужны белила, назначь отдельную плашку в поле «Подложка кодов».');
   }

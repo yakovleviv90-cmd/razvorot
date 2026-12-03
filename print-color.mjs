@@ -13,11 +13,6 @@ export const designColorRoles = [
   ['ink','Текст и логотипы'], ['accent','Узор и иллюстрация'], ['paper','Фон'], ['codePaper','Подложка кодов'],
 ];
 
-const pressPalettes = {
-  plain: { ink:[0,0,0,100], accent:[0,0,0,35], paper:[0,0,0,0] },
-  store: { ink:[85,62,20,45], accent:[48,28,12,10], paper:[0,2,7,0] },
-  warm: { ink:[18,72,72,56], accent:[12,58,66,8], paper:[0,6,14,0] },
-};
 const defaultComponents = [0,0,0,100];
 const hexPattern = /^#[\da-f]{6}$/i;
 const percent = (value, fallback) => Number.isFinite(value) && value>=0 && value<=100 ? value : fallback;
@@ -47,7 +42,7 @@ export function cleanInk(value) {
 export function defaultInk(config, palette, key) {
   const hex=palette[key]??'#ffffff';
   return config.mode==='print'
-    ? {kind:'cmyk',values:pressPalettes[palette.id][key]??[0,0,0,0],hex}
+    ? {kind:'cmyk',values:palette.cmyk?.[key]??[0,0,0,0],hex}
     : {kind:'rgb',hex};
 }
 

@@ -4,7 +4,6 @@ import { defaultLayers, exportPage, makePdf, makeSvg, number, pathData, producti
 import { importSvg } from './supplier-svg.mjs';
 import { activeTemplates, catalogItems as items, validPreset } from './catalog-items.mjs';
 import { catalogFamilies } from './catalog-families.mjs';
-import { corrugatedFamily } from './corrugated.mjs';
 import { setupAssembly } from './assembly-view.mjs';
 import { withMeasurements } from './export-dimensions.mjs';
 import { paintArtwork, setupArtworkEditor } from './artwork-ui.mjs';
@@ -18,18 +17,19 @@ const annotationsKey = 'razvorot.preview-annotations.v1';
 const drawingsKey = 'razvorot.supplier-drawings.v1';
 // Project sites on GitHub Pages share storage with other projects of the account.
 const useDeviceStorage = !location.hostname.endsWith('.github.io');
-const ownFamily = 'Мои чертежи', vendorFilter = 'Ассортимент ABC Pack';
+const ownFamily = 'Мои чертежи';
 const fmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-const normalise = str => str.toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
+const normalise = str => str.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[–—‑]/g, '-').trim();
 const searchCode = str => normalise(str).replace(/[\s.:-]/g, '');
 
 let active = defaultTemplate, values = defaultValues(active), current;
-let subject;
-let allTypes = false, scale = 1, feedbackTimer, importSession, lastPreview, lastPreviewValues;
+let subject, ownDrawingsOnly = false, pendingDeletion;
+let scale = 1, feedbackTimer, importSession, lastPreview, lastPreviewValues;
 let showAnnotations = readStorage(annotationsKey, true) !== false;
 let lastCalculated;
 let saved = readStorage(presetsKey, []);
 const cachedDrawings = new WeakMap();
+const workingSizes = new Map();
 const uploadedForCard = new Map();
 const storedDrawings = readStorage(drawingsKey, []);
 let drawings = Array.isArray(storedDrawings) ? storedDrawings.filter(record =>
@@ -52,11 +52,6 @@ function asDrawing({ id, name, xml, role, catalogId }) {
   return { id, name, xml, role: role === 'cut' ? 'cut' : 'guide', catalogId: validCard?.id,
     family: ownFamily, isSupplier: true, mode: 'SVG поставщика',
     note: 'Физический размер страницы взят из SVG. Сверь контрольный размер с поставщиком.' };
-}
-
-function drawingMatchesFamily(item, family) {
-  if (!family) return true;
-  return family === vendorFilter ? item.supplier === 'ABC Pack' : family === item.family || item.alsoIn?.includes(family);
 }
 
 function text(id, value) { $(id).textContent = value; }
@@ -89,19 +84,23 @@ function svg(tag, attributes = {}) {
 }
 
 function renderCatalog() {
-  const family = $('family-filter').value;
   const query = normalise($('catalog-search').value);
-  const completeFamily = family === corrugatedFamily;
-  $('catalog-modes').hidden = completeFamily;
-  const hits = [...items, ...drawings].filter(item => (completeFamily || allTypes || item.make || item.isSupplier)
-    && (!subject || subject.ids.includes(item.id)) && drawingMatchesFamily(item, family) &&
-    (!query || normalise([item.id, item.name, item.code, item.supplier, item.aliases].filter(Boolean).join(' ')).includes(query) ||
-      (searchCode(query) && item.code && searchCode(item.code).includes(searchCode(query)))));
-  if (completeFamily) hits.sort((a, b) => (a.order ?? 1) - (b.order ?? 1));
-  else if (subject) hits.sort((a,b)=>subject.ids.indexOf(a.id)-subject.ids.indexOf(b.id));
+  const searching = Boolean(query) || ownDrawingsOnly;
+  $('catalog-subject-buttons').hidden = searching;
+  $('my-drawings').hidden = !drawings.length;
+  $('my-drawings').setAttribute('aria-pressed', String(ownDrawingsOnly));
+  for (const choice of $('catalog-subject-buttons').querySelectorAll('button')) {
+    choice.setAttribute('aria-pressed', String(choice.dataset.subject === subject?.id));
+  }
   const list = $('catalog-list');
+  list.hidden = !searching;
   list.replaceChildren();
-  text('catalog-count', String(hits.length));
+  if (!searching) return;
+  const compact = searchCode(query);
+  const hits = [...(ownDrawingsOnly ? [] : items), ...drawings].filter(item => !query ||
+    normalise([item.id, item.name, item.code, item.supplier, item.aliases,
+      ...catalogFamilies.filter(group => group.ids.includes(item.id)).map(group => group.name)].filter(Boolean).join(' ')).includes(query) ||
+    (compact && item.code && searchCode(item.code).includes(compact)));
   if (!hits.length) list.append(create('li', 'no-results', 'По этому запросу ничего нет.'));
   for (const entry of hits) {
     const row = create('li');
@@ -109,18 +108,52 @@ function renderCatalog() {
     btn.type = 'button';
     btn.dataset.template = entry.id;
     btn.setAttribute('aria-current', String(entry.id === active.id));
-    btn.append(create('span', '', entry.name), create('span', 'measure',
-      (entry.code ? entry.code + ' · ' : '') + (entry.make ? 'Расчёт' : entry.mode)));
+    btn.append(create('span', '', entry.name));
+    if (!entry.make) btn.append(create('span', 'measure', entry.mode));
     row.append(btn);
     list.append(row);
   }
-  text('catalog-subject-name', subject?.name ?? 'Что оформляем?');
+}
+
+function renderVariants() {
+  const picker = $('product-variant');
   message('catalog-subject-hint', subject?.hint ?? '');
-  for (const choice of $('catalog-subject-buttons').querySelectorAll('button')) {
-    choice.setAttribute('aria-pressed',String(choice.dataset.subject===subject?.id));
-  }
-  $('only-ready').setAttribute('aria-pressed', String(!allTypes));
-  $('show-all').setAttribute('aria-pressed', String(allTypes));
+  message('variant-note', '');
+  text('variant-label', subject?.variantLabel ?? 'Способ оформления');
+  const labels = subject?.variants?.flatMap(([, names]) => names) ?? [];
+  const itemIndex = new Map(items.map(item => [item.id, item]));
+  const variants = (subject?.ids ?? []).flatMap((id, index) => {
+    const entry = itemIndex.get(id);
+    if (!(entry?.make || entry?.mode === 'По чертежу')) return [];
+    const option = create('option', '', labels[index] ?? entry.name);
+    option.value = id;
+    return [option];
+  });
+  const groups = subject?.variants ?? [];
+  if (groups.length > 1) {
+    let offset = 0;
+    picker.replaceChildren(...groups.map(([name, choices]) => {
+      const group = create('optgroup');
+      group.label = name;
+      group.append(...variants.slice(offset, offset + choices.length));
+      offset += choices.length;
+      return group;
+    }));
+  } else picker.replaceChildren(...variants);
+  picker.value = active.id;
+  $('variant-field').hidden = variants.length < 2;
+}
+
+const mainDimensionKeys = new Set(['l','b','w','h','d','depth','top','bottom','diameter','bodyHeight','labelBottom','board','lid','repeat','count','rows','columns']);
+
+function dimensionsForVariant(next) {
+  const former = new Map(active.params.map(field => [field.key,field]));
+  const suggested = defaultValues(next);
+  const similar = next.params.filter(field => mainDimensionKeys.has(field.key) &&
+    former.get(field.key)?.label === field.label && former.get(field.key)?.unit === field.unit);
+  if (!similar.length) return undefined;
+  for (const field of similar) suggested[field.key] = values[field.key];
+  return validPreset({id:next.id, values:suggested})?.values;
 }
 
 function templateField(field) {
@@ -157,8 +190,10 @@ function templateField(field) {
 
 function select(item, state) {
   active = item;
+  if (!subject?.ids.includes(item.id)) subject = catalogFamilies.find(group => group.ids.includes(item.id));
   artworkEditor.chooseItem(item);
   values = item.make ? (state ?? defaultValues(item)) : {};
+  if (item.make) workingSizes.set(item.id, values);
   lastPreview = lastPreviewValues = undefined;
   scale = 1;
   $('parameter-panel').hidden = !item.make;
@@ -168,10 +203,14 @@ function select(item, state) {
     $('vessel-outline').setAttribute('d',bottle?'M66 138V53l20-22V16h34v15l20 22v85z':'M66 53h74v85H66z');
     $('vessel-cap').setAttribute('d',bottle?'M83 16V4h40v12z':'M62 36h82v17H62z');
   }
-  $('parameters').replaceChildren(...(item.params ?? []).map(templateField));
-  for (const el of $('catalog-list').querySelectorAll('button[data-template]')) {
-    el.setAttribute('aria-current', String(el.dataset.template === item.id));
-  }
+  const parameters = item.params ?? [];
+  const basics = parameters.filter(field => mainDimensionKeys.has(field.key));
+  const advanced = parameters.filter(field => !mainDimensionKeys.has(field.key));
+  $('basic-parameters').replaceChildren(...basics.map(templateField));
+  $('expert-parameters').replaceChildren(...advanced.map(templateField));
+  $('advanced-parameters').hidden = !advanced.length;
+  renderVariants();
+  renderCatalog();
   render();
 }
 
@@ -370,7 +409,9 @@ function render() {
   $('card-import').hidden = !canAttach;
   text('card-import', drawing ? 'Заменить SVG поставщика' : 'Загрузить SVG поставщика');
   text('drawing-code', active.code ?? active.family);
-  text('drawing-heading', active.name);
+  const title = subject?.name ?? active.name;
+  text('drawing-heading', title);
+  message('drawing-spec', title === active.name ? '' : active.name);
   text('drawing-note', canAttach && drawing ? 'Открыт файл «' + drawing.name + '». Сверь контрольный размер с поставщиком.' : active.note ?? '');
   $('drawing-source').hidden = !active.source;
   if (active.source) $('drawing-source').href = active.source;
@@ -425,6 +466,11 @@ function downloadGeometry(format) {
   } catch (error) { notify(showError(error)); }
 }
 
+function presetDimensions(model, entry) {
+  return model.params.filter(field => field.key !== 'gridRows' && field.key !== 'gridColumns')
+    .slice(0, 3).map(field => fmt.format(entry.values[field.key])).join(' × ') + ' мм';
+}
+
 function renderPresets() {
   const list = $('presets-list');
   list.replaceChildren();
@@ -435,41 +481,62 @@ function renderPresets() {
     const li = create('li');
     const btn = create('button', 'text-button', model.name);
     btn.type = 'button'; btn.dataset.saved = i;
-    const dims = model.params.filter(field => field.key !== 'gridRows' && field.key !== 'gridColumns')
-      .slice(0, 3).map(p => fmt.format(entry.values[p.key])).join(' × ');
-    li.append(btn, create('span', 'measure', dims + ' мм'));
+    const dims = presetDimensions(model, entry);
+    const description = create('div', 'preset-description');
+    description.append(btn, create('span', 'measure', dims));
+    const remove = create('button', 'text-button', 'Удалить');
+    remove.type = 'button';
+    remove.dataset.removeSaved = i;
+    remove.setAttribute('aria-label', 'Удалить набор «' + model.name + '», ' + dims);
+    li.append(description, remove);
     list.append(li);
   }
 }
 
-$('catalog-list').addEventListener('click', event => {
-  const isItem = event.target.closest('button[data-template]');
-  if (!isItem) return;
-  const picked = [...items, ...drawings].find(item => item.id === isItem.dataset.template);
-  if (picked) select(picked);
-});
-$('catalog-search').addEventListener('input', () => {
-  if ($('catalog-search').value.trim()) {
-    allTypes = true;
-    subject = undefined;
-    $('catalog-subjects').open = false;
+function openProduct(item, group) {
+  subject = group;
+  $('catalog-search').value = '';
+  ownDrawingsOnly = false;
+  if (item !== active) {
+    if ($('fold-toggle').getAttribute('aria-pressed') === 'true') $('fold-toggle').click();
+    select(item, workingSizes.get(item.id));
+  } else {
+    renderCatalog(); renderVariants(); render();
   }
+  artworkEditor.selectDock(item.make ? 'dimensions' : '');
+  const focus = item.make ? $('variant-field').hidden ? $('basic-parameters').querySelector('input, select') : $('product-variant') : $('card-import');
+  (focus?.hidden ? $('catalog-tab') : focus)?.focus({preventScroll:true});
+}
+
+$('catalog-list').addEventListener('click', event => {
+  const button = event.target.closest('button[data-template]');
+  if (!button) return;
+  const picked = [...items, ...drawings].find(item => item.id === button.dataset.template);
+  if (picked) openProduct(picked);
+});
+$('catalog-search').addEventListener('input', renderCatalog);
+$('my-drawings').addEventListener('click', () => {
+  ownDrawingsOnly = !ownDrawingsOnly;
+  $('catalog-search').value = '';
   renderCatalog();
 });
-$('family-filter').addEventListener('change', () => { subject=undefined; renderCatalog(); });
 $('catalog-subject-buttons').addEventListener('click', event => {
   const button = event.target.closest('button[data-subject]');
   if (!button) return;
-  subject=catalogFamilies.find(item=>item.id===button.dataset.subject);
-  $('family-filter').value='';
-  $('catalog-search').value='';
-  allTypes=false;
-  $('catalog-subjects').open=false;
-  $('catalog-subject-name').focus({preventScroll:true});
-  renderCatalog();
+  const family = catalogFamilies.find(item => item.id === button.dataset.subject);
+  const picked = family?.ids.map(id => activeTemplates.get(id)).find(Boolean);
+  if (picked) openProduct(picked, family);
 });
-$('only-ready').addEventListener('click', () => { allTypes = false; renderCatalog(); });
-$('show-all').addEventListener('click', () => { allTypes = true; renderCatalog(); });
+$('product-variant').addEventListener('change', event => {
+  const next = items.find(item => item.id === event.target.value);
+  if (!next || next === active) return;
+  const copied = next.make ? (workingSizes.get(next.id) ?? dimensionsForVariant(next)) : undefined;
+  select(next, copied);
+  if (!next.make) {
+    artworkEditor.selectDock('');
+    $('card-import').focus({preventScroll:true});
+  } else if (!copied) message('variant-note', 'Показаны начальные размеры. Проверь способ измерения для этого исполнения.');
+});
 $('parameters').addEventListener('submit', event => event.preventDefault());
 $('parameters').addEventListener('input', event => {
   if (!event.target.name) return;
@@ -488,15 +555,52 @@ $('save-preset').addEventListener('click', () => {
   saved = entries;
   notify(useDeviceStorage ? 'Размеры сохранены.' : 'Размеры добавлены для этой страницы.');
 });
+function dismissPresetDeletion(restoreFocus = false) {
+  const previous = pendingDeletion;
+  pendingDeletion = undefined;
+  $('preset-delete-check').hidden = true;
+  if (restoreFocus && previous) previous.trigger.focus({preventScroll:true});
+}
+
 $('show-presets').addEventListener('click', () => {
+  dismissPresetDeletion();
   renderPresets(); message('presets-message', ''); $('presets-dialog').showModal();
 });
+$('presets-dialog').addEventListener('cancel', event => {
+  if (!pendingDeletion) return;
+  event.preventDefault();
+  dismissPresetDeletion(true);
+});
+$('presets-dialog').addEventListener('close', () => dismissPresetDeletion());
+$('cancel-preset-delete').addEventListener('click', () => dismissPresetDeletion(true));
+$('confirm-preset-delete').addEventListener('click', () => {
+  const entry = pendingDeletion?.entry;
+  if (!entry || !saved.includes(entry)) return;
+  const position = saved.indexOf(entry);
+  const remaining = saved.filter(item => item !== entry);
+  if (!persist(presetsKey, remaining)) { message('presets-message', 'Не удалось сохранить изменения в браузере.'); return; }
+  saved = remaining;
+  dismissPresetDeletion();
+  renderPresets();
+  message('presets-message', 'Набор размеров удалён.');
+  const next = $('presets-list').querySelector('[data-remove-saved="' + Math.min(position, saved.length - 1) + '"]');
+  (next ?? $('presets-dialog').querySelector('.dialog-close button')).focus({preventScroll:true});
+});
 $('presets-list').addEventListener('click', event => {
-  const btn = event.target.closest('button[data-saved]');
-  if (!btn) return;
-  const preset = saved[+btn.dataset.saved];
-  select(activeTemplates.get(preset.id), { ...preset.values });
-  $('presets-dialog').close();
+  const btn = event.target.closest('button');
+  if (btn?.dataset.removeSaved !== undefined) {
+    const entry = saved[+btn.dataset.removeSaved];
+    if (!entry) return;
+    const model = activeTemplates.get(entry.id);
+    pendingDeletion = {entry, trigger:btn};
+    text('preset-delete-description', 'Удалить сохранённые размеры «' + model.name + '», ' + presetDimensions(model, entry) + '?');
+    $('preset-delete-check').hidden = false;
+    $('cancel-preset-delete').focus();
+  } else if (btn?.dataset.saved !== undefined) {
+    const preset = saved[+btn.dataset.saved];
+    select(activeTemplates.get(preset.id), { ...preset.values });
+    $('presets-dialog').close();
+  }
 });
 $('export-presets').addEventListener('click', () => download(JSON.stringify({ version: 1, presets: saved }, null, 2), 'application/json', 'razvorot-razmery.json'));
 $('import-presets').addEventListener('click', () => $('presets-file').click());
@@ -514,7 +618,7 @@ $('presets-file').addEventListener('change', async event => {
     const updated = [...new Map([...saved, ...valid].map(preset => [JSON.stringify(preset), preset])).values()];
     if (updated.length > 100) throw new RangeError('После загрузки в браузере будет больше 100 наборов.');
     if (!persist(presetsKey, updated)) throw new Error('Браузер не разрешил сохранить настройки.');
-    saved = updated; renderPresets(); message('presets-message', 'Наборы размеров загружены.');
+    saved = updated; dismissPresetDeletion(); renderPresets(); message('presets-message', 'Наборы размеров загружены.');
   } catch (error) { message('presets-message', showError(error)); }
 });
 function openImport(card) {
@@ -551,13 +655,9 @@ $('supplier-file').addEventListener('change', async event => {
       drawings = next;
     }
     if (card) uploadedForCard.set(catalogId, entry);
-    else if (save) {
-      $('catalog-search').value = '';
-      $('family-filter').value = ownFamily;
-    }
     cachedDrawings.set(entry, geometry);
     select(card ?? entry);
-    renderCatalog();
+    artworkEditor.selectDock('');
     $('import-dialog').close();
   } catch (error) {
     if (session === importSession && session.file === file && $('import-dialog').open) {
@@ -616,9 +716,6 @@ if (!useDeviceStorage) {
   text('import-save-label', 'Добавить в мои чертежи на этой странице');
 }
 const subjectButtons=$('catalog-subject-buttons');
-subjectButtons.append(create('button','catalog-subject','Все виды'));
-subjectButtons.firstElementChild.type='button';
-subjectButtons.firstElementChild.dataset.subject='';
 for (const item of catalogFamilies) {
   const button=create('button','catalog-subject',item.name);
   button.type='button';
@@ -628,18 +725,8 @@ for (const item of catalogFamilies) {
   button.prepend(outline);
   subjectButtons.append(button);
 }
-const families = new Set(items.flatMap(item => [item.family, ...(item.alsoIn ?? [])]));
-for (const family of [vendorFilter, ownFamily, ...[...families].sort((a,b) => a.localeCompare(b, 'ru'))]) {
-  const opt = create('option', '', family); opt.value = family; $('family-filter').append(opt);
-}
 saved = Array.isArray(saved) ? saved.map(validPreset).filter(Boolean).slice(0, 100) : [];
 const workspace = readStorage(stateKey, null), restored = validPreset(workspace);
 const restoredDrawing = drawings.find(item => item.id === workspace?.id);
 const restoredCard = items.find(item => item.id === workspace?.id && item.mode === 'По чертежу');
-if (restoredDrawing) $('family-filter').value = ownFamily;
-if (restoredCard) {
-  $('family-filter').value = restoredCard.family;
-  allTypes = true;
-}
 select(restoredDrawing ?? restoredCard ?? (restored ? activeTemplates.get(restored.id) : defaultTemplate), restored?.values);
-renderCatalog();

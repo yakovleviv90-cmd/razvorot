@@ -59,25 +59,28 @@ function landscape(walls, accent, ink) {
 }
 
 export function directionPlan(id, zones, style, settings) {
-  if (id !== 'cover-type' && id !== 'cover-wrap') return null;
+  if (!['cover-type','cover-wrap','cover-band'].includes(id)) return null;
   const walls=zones.filter(zone=>zone.key!=='lid').sort((a,b)=>a.x-b.x);
   const [front, right, back, left] = walls;
   if (walls.length !== 4 || front.key !== 'front' || back.key !== 'back' ||
       walls.some((zone, i) => zone.turn || zone.y !== front.y || zone.h !== front.h ||
         (i > 0 && Math.abs(zone.x - walls[i - 1].x - walls[i - 1].w) > .001))) return null;
 
-  const wrap = id === 'cover-wrap';
+  const wrap = id === 'cover-wrap', band = id === 'cover-band';
   const rooms = new Map([
-    [front, textRoom(front, wrap ? .07 : .085, wrap ? .09 : .12, wrap ? .50 : .13)],
-    [back, textRoom(back, .085, .12, wrap ? .26 : .13)],
+    [front, textRoom(front, wrap ? .07 : .085, wrap ? .09 : .12, wrap ? .50 : band ? .34 : .13)],
+    [back, textRoom(back, .085, .12, wrap ? .26 : band ? .34 : .13)],
   ]);
-  const paper={ color:style.paper,commands:rectCommands(front.x,front.y,left.x+left.w-front.x,front.h) };
-  if (wrap) return { rooms, art: [paper,...landscape(walls, settings?.color || style.accent, style.ink)] };
+  if (band) {
+    const width=left.x+left.w-front.x;
+    return {rooms,art:[{color:style.accent,commands:rectCommands(front.x,front.y+front.h*.70,width,front.h*.22)}]};
+  }
+  if (wrap) return { rooms, art: landscape(walls, settings?.color || style.accent, style.ink) };
 
   const frontRoom = rooms.get(front);
   const ruleY = front.y + front.h - Math.max(front.inset, front.h * .084);
   const ruleHeight = Math.max(.22, Math.min(.72, front.h * .0055));
-  const art = [paper,{ color: style.ink,
+  const art = [{ color: style.ink,
     commands: rectCommands(front.x + frontRoom.x, ruleY, frontRoom.w, ruleHeight) }];
   return { rooms, art };
 }

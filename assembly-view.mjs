@@ -1,3 +1,4 @@
+import { assemblyScale, panelAt, visibleAt } from './assembly-motion.mjs';
 import { assemblyModel } from './assembly-model.mjs';
 import { bounds } from './geometry.mjs';
 import { paintArtwork } from './artwork-ui.mjs';
@@ -60,112 +61,85 @@ function sourceTexture(panel,art,index) {
 export function setupAssembly({onFlat}) {
   const plane = $('assembly-plane'), toggle = $('fold-toggle');
   const bar = $('assembly-bar'), back = $('fold-prev'), next = $('fold-next'), play = $('fold-play');
-  const progress=$('fold-progress'),view=$('fold-view');
-  const endView=view.querySelector('[value="seam"]');
-  const roundType=id=>['label-cylinder','label-cone','cup-artwork','bottle-wrap','jar-wrap'].includes(id);
-  const caption=id=>roundType(id) ? 'Примерить 3D' : 'Собрать 3D';
+  const progress = $('fold-progress'), view = $('fold-view');
+  const seamView = view.querySelector('[value="seam"]');
+  const zoomIn = $('fold-zoom-in'), zoomOut = $('fold-zoom-out'), fit = $('fold-fit');
+  const zoomGroup = fit?.closest('.fold-zoom');
+  const roundType = id => ['label-cylinder','label-cone','cup-artwork','bottle-wrap','jar-wrap'].includes(id);
+  const caption = id => roundType(id) ? 'Примерить 3D' : 'Собрать 3D';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const camera = div('assembly-camera'), rig = div('assembly-rig');
+  const perspective = 1300;
   plane.tabIndex = 0;
-  plane.setAttribute('aria-label','Объёмный просмотр упаковки. Стрелки поворачивают вид.');
+  plane.setAttribute('aria-label','Объёмный просмотр упаковки. Стрелки поворачивают вид. Плюс и минус меняют масштаб. Ноль вписывает изделие.');
   camera.append(rig); plane.append(camera);
-  let input, model, active=false, playing=false, timer=0, step=0, yaw=-32, pitch=-18, entries=[], vertices=[], pointer, cameraFrame=0, entrance=0, foldEnvelope, sceneArt, sceneRevision=0;
+
+  let input, model, active=false, playing=false, timer=0, animation=0, step=0, position=0;
+  let yaw=-32, pitch=-18, zoom=1, angle='perspective', viewedId, pointer;
+  let entries=[], anchor=[0,0,0], envelope=[], sceneArt, sceneRevision=0;
+  let mesh, meshPending=false, sceneToken=0;
+  const last = () => model.steps.length - 1;
+  const defaultAngles = () => roundType(input?.item.id) ? [-8,-12] : [-32,-18];
 
   function matrix(pose) {
-    return new DOMMatrix().translateSelf(pose.x,pose.y,pose.z)
+    if (pose.affine) return new DOMMatrix(pose.affine);
+    return new DOMMatrix().translateSelf(pose.x??0,pose.y??0,pose.z??0)
       .rotateAxisAngleSelf(1,0,0,pose.rx??0)
       .rotateAxisAngleSelf(0,1,0,pose.ry??0)
       .rotateAxisAngleSelf(0,0,1,pose.rz??0);
   }
 
-  function moveCamera(animate=false, sweep) {
-    if (!active||!vertices.length) return;
-    const orbit=new DOMMatrix().rotateAxisAngleSelf(1,0,0,pitch).rotateAxisAngleSelf(0,1,0,yaw);
-    const framing=sweep ?? (step < model.steps.length - 1 ? foldEnvelope : undefined);
-    const points=(framing ?? vertices).map(point=>orbit.transformPoint(point));
-    const extremes=axis=>[Math.min(...points.map(p=>p[axis])),Math.max(...points.map(p=>p[axis]))];
-    const [left,right]=extremes('x'), [top,bottom]=extremes('y'), [far,near]=extremes('z');
-    // Keep the scaled depth below 200 px so perspective cannot stretch past the frame margin.
-    let factor=Math.min(plane.clientWidth*.78/Math.max(1,right-left),
-      plane.clientHeight*.70/Math.max(1,bottom-top),400/Math.max(1,near-far));
-    if (framing) factor*=.88;
-    const centre=[(left+right)/2,(top+bottom)/2,(far+near)/2];
-    let dx=0,dy=0;
-    function place() {
-      const shift=centre.map((value,i)=>-value*factor+[dx,dy,0][i]);
-      camera.style.transform='translate3d('+shift.map(value=>value+'px').join(',')+') rotateX('+pitch+'deg) rotateY('+yaw+'deg)';
-      rig.style.transform='scale('+factor+')';
+  function transform(pose) {
+    if (pose.affine) return 'matrix3d('+pose.affine.join(',')+')';
+    return 'translate3d('+(pose.x??0)+'px,'+(pose.y??0)+'px,'+(pose.z??0)+'px) rotateX('+(pose.rx??0)+'deg) rotateY('+(pose.ry??0)+'deg) rotateZ('+(pose.rz??0)+'deg)';
+  }
+
+  function showCamera() {
+    if (!active||!entries.length) return;
+    const rotation=new DOMMatrix().rotateAxisAngleSelf(1,0,0,pitch).rotateAxisAngleSelf(0,1,0,yaw);
+    const scale=assemblyScale(envelope.map(point=>rotation.transformPoint(point)),plane.clientWidth,plane.clientHeight,perspective,zoom);
+    camera.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg)';
+    rig.style.transform='scale3d('+[scale,scale,scale].join(',')+') translate3d('+anchor.map(value=>-value+'px').join(',')+')';
+    mesh?.setCamera({width:plane.clientWidth,height:plane.clientHeight,perspective,scale,rotation,anchor});
+    if (zoomOut) zoomOut.disabled=zoom<=.5;
+    if (zoomIn) zoomIn.disabled=zoom>=2.4;
+    if (fit) fit.disabled=zoom===1;
+  }
+
+  function fitTrajectory() {
+    function points(at) {
+      const corners=[], transforms=new Map();
+      for (const {panel,vertices} of entries) {
+        const local=matrix(panelAt(panel,at));
+        const world=transforms.get(panel.parent)?.multiply(local)??local;
+        transforms.set(panel.id,world);
+        if (!visibleAt(panel,at)) continue;
+        for (const [x,y,z=0] of vertices) corners.push(world.transformPoint(new DOMPoint(x,y,z)));
+      }
+      return corners;
     }
-    plane.classList.toggle('assembly-stepping',animate);
-    place();
-    const frame=++cameraFrame;
-    requestAnimationFrame(async()=>{
-      if (frame!==cameraFrame||!active) return;
-      if (animate) {
-        const transitions=[camera,rig,...entries.map(({pivot})=>pivot)].flatMap(node=>node.getAnimations());
-        await Promise.allSettled(transitions.map(animation=>animation.finished));
-      }
-      if (frame!==cameraFrame||!active) return;
-      if (sweep && step === model.steps.length - 1) { moveCamera(true); return; }
-      const frameBox=plane.getBoundingClientRect();
-      // Clipped CSS faces project differently from the nominal corners; verify the settled fit.
-      for (let attempt=0; attempt<3; attempt++) {
-        const boxes=entries.filter(({face})=>!face.hidden).map(({face})=>face.getBoundingClientRect());
-        const x1=Math.min(...boxes.map(box=>box.left)), x2=Math.max(...boxes.map(box=>box.right));
-        const y1=Math.min(...boxes.map(box=>box.top)), y2=Math.max(...boxes.map(box=>box.bottom));
-        if (x1>=frameBox.left+4&&x2<=frameBox.right-4&&y1>=frameBox.top+4&&y2<=frameBox.bottom-4) break;
-        const ratio=Math.min(1,frameBox.width*.85/Math.max(1,x2-x1),frameBox.height*.82/Math.max(1,y2-y1));
-        factor*=ratio;
-        dx=(dx+(frameBox.left+frameBox.right-x1-x2)/2)*ratio;
-        dy=(dy+(frameBox.top+frameBox.bottom-y1-y2)/2)*ratio;
-        plane.classList.remove('assembly-stepping');
-        place();
-      }
-    });
-  }
-
-  function poseAt(panel, at) {
-    return panel.poses.findLast(pose => pose.step<=at) ?? panel.poses[0];
-  }
-
-  function projectedCorners(frame, previous, fraction, light = false) {
-    const points=[], transforms=new Map();
-    for (const { panel, pose, visible, face, printed } of frame) {
-      const from=poseAt(panel,previous);
-      const current=fraction===1 ? pose : Object.fromEntries(['x','y','z','rx','ry','rz']
-        .map(key => [key, (from[key]??0)*(1-fraction)+(pose[key]??0)*fraction]));
-      const local=matrix(current);
-      const parent=transforms.get(panel.parent);
-      const location=parent ? parent.multiply(local) : local;
-      transforms.set(panel.id,location);
-      if (light && visible) {
-        const normal=location.transformPoint(new DOMPoint(0,0,1,0));
-        const facing=Math.max(0,normal.x*.35-normal.y*.73+normal.z*.59);
-        const shade=String(.14*(1-facing));
-        if (panel.tint && !panel.tint.startsWith('rgba')) face.style.setProperty('--face-shade',shade);
-        printed?.style.setProperty('--face-shade',shade);
-      }
-      if (visible) {
-        const x=panel.offsetX??0,y=panel.offsetY??0;
-        for (const u of [x,x+panel.w]) for (const v of [y,y+panel.h]) points.push(location.transformPoint(new DOMPoint(u,v)));
-      }
+    const final=points(last());
+    anchor=['x','y','z'].map(axis=>(Math.min(...final.map(p=>p[axis]))+Math.max(...final.map(p=>p[axis])))/2);
+    if (!anchor.every(Number.isFinite)) anchor=[0,0,0];
+    envelope=[];
+    // Boxes bound each intermediate pose and keep orbit updates independent of mesh density.
+    for (let i=0;i<=last()*18;i++) {
+      const corners=points(i/18);
+      if (!corners.length) continue;
+      const extent=['x','y','z'].map((axis,n)=>{
+        const projected=corners.map(p=>p[axis]);
+        return [Math.min(...projected),Math.max(...projected)].map(v=>1.018*(v-anchor[n]));
+      });
+      for (const x of extent[0]) for (const y of extent[1]) for (const z of extent[2]) envelope.push(new DOMPoint(x,y,z));
     }
-    return points;
-  }
-
-  function frameAt(at) {
-    return entries.map(entry => {
-      const {panel}=entry;
-      return {...entry, pose:poseAt(panel,at), visible:at>=(panel.visibleFrom??0) && at<=(panel.visibleUntil??Infinity)};
-    });
   }
 
   function paintFace(entry,visible) {
-    const {printed,panel,index}=entry;
+    const {printed,panel,index} = entry;
     if (!printed) return;
     if (visible && entry.revision!==sceneRevision) {
       const image=sourceTexture(panel,sceneArt,index);
-      if (image) { printed.replaceChildren(image); }
+      if (image) printed.replaceChildren(image);
       else printed.replaceChildren();
       entry.revision=sceneRevision;
     }
@@ -177,165 +151,244 @@ export function setupAssembly({onFlat}) {
     sceneRevision++;
   }
 
-  function showStep(animate = true) {
-    plane.classList.toggle('assembly-static', !animate);
-    const frame=frameAt(step);
-    for (const [index,{panel,pivot,face,pose,visible}] of frame.entries()) {
+  function drawAt(at) {
+    position=at;
+    if (mesh) { mesh.draw(at); return; }
+    if (meshPending) return;
+    const world=new Map();
+    for (const entry of entries) {
+      const {panel,pivot,face,printed}=entry;
+      const pose=panelAt(panel,at);
+      const local=matrix(pose);
+      const location=world.get(panel.parent)?.multiply(local)??local;
+      world.set(panel.id,location);
+      const visible=visibleAt(panel,at);
       face.hidden=!visible;
-      paintFace(entries[index],visible);
-      face.toggleAttribute('data-fold-active', model.grade === 'folding' && step > 0
-        && step < model.steps.length - 1 && panel.poses.some(pose => pose.step === step));
-      pivot.style.transform='translate3d('+pose.x+'px,'+pose.y+'px,'+pose.z+'px) rotateX('+(pose.rx??0)+'deg) rotateY('+(pose.ry??0)+'deg) rotateZ('+(pose.rz??0)+'deg)';
+      paintFace(entry,visible);
+      const css=transform(pose);
+      if (css!==entry.transform) { pivot.style.transform=css; entry.transform=css; }
+      if (!visible) continue;
+      const normal=location.transformPoint(new DOMPoint(0,0,1,0));
+      const magnitude=Math.hypot(normal.x,normal.y,normal.z)||1;
+      const facing=Math.max(0,(normal.x*.35-normal.y*.73+normal.z*.59)/magnitude);
+      const shade=String(.14*(1-facing));
+      if (shade!==entry.shade) {
+        if (panel.tint && !panel.tint.startsWith('rgba')) face.style.setProperty('--face-shade',shade);
+        printed?.style.setProperty('--face-shade',shade);
+        entry.shade=shade;
+      }
     }
-    vertices=projectedCorners(frame,step,1,true);
-    const last=model.steps.length-1;
-    back.disabled=step<=0;
-    next.disabled=step>=last;
-    play.disabled=last<=0;
-    play.textContent=playing ? 'Пауза' : step===last ? 'Сначала' : step ? 'Пуск' : 'Собрать';
-    play.setAttribute('aria-label', playing ? 'Пауза' : step===last ? 'Сначала' : step ? 'Продолжить сборку' : 'Собрать');
-    const stage = last ? (step+1)+' / '+(last+1)+' · '+model.steps[step] : model.steps[0];
+  }
+
+  function updateControls() {
+    const end=last();
+    back.disabled=meshPending||step<=0;
+    next.disabled=meshPending||step>=end;
+    play.disabled=meshPending||end<=0;
+    const reached=position===end;
+    play.textContent=playing ? 'Пауза' : reached ? 'Сначала' : position ? 'Продолжить' : 'Собрать';
+    play.setAttribute('aria-label',play.textContent);
+    const stage=end ? (step+1)+' / '+(end+1)+' · '+model.steps[step] : model.steps[0];
     $('fold-step').textContent=stage;
-    progress.max=last;
+    progress.max=end;
     progress.value=step;
-    progress.disabled=last<=0;
-    progress.setAttribute('aria-valuetext', stage);
-    moveCamera(animate, animate && !motion.matches && step === last ? foldEnvelope : undefined);
+    progress.disabled=meshPending||end<=0;
+    progress.setAttribute('aria-valuetext',stage);
+    for(const {panel,face} of entries) {
+      face?.toggleAttribute('data-fold-active',model.grade==='folding'&&step>0&&step<end&&panel.poses.some(pose=>pose.step===step));
+    }
   }
 
   function stop() {
     clearTimeout(timer);
+    cancelAnimationFrame(animation);
+    animation=0;
     playing=false;
   }
 
-  function tick() {
-    if (!playing||!active||!model) return;
-    const last=model.steps.length-1;
-    if (step>=last) { stop(); showStep(); return; }
-    step++;
-    if (step===last) stop();
-    showStep();
-    if (playing) timer=setTimeout(tick,motion.matches ? 720 : 1030);
-  }
-
-  function start(delay = motion.matches ? 420 : 570) {
-    if (!model||model.steps.length<=1) return;
-    stop();
-    if (step===model.steps.length-1) {
-      step=0;
-      if (!motion.matches) delay=Math.max(delay,820);
+  function go(destination, animate = true, onEnd) {
+    cancelAnimationFrame(animation);
+    animation=0;
+    step=destination;
+    const from=position;
+    function finish() {
+      drawAt(destination);
+      animation=0;
+      updateControls();
+      if (onEnd) onEnd();
     }
-    playing=true;
-    showStep();
-    timer=setTimeout(tick,delay);
+    if (!animate||motion.matches||from===destination) { finish(); return; }
+    updateControls();
+    const length=640*Math.min(1,Math.abs(destination-from));
+    const begin=performance.now();
+    function frame(time) {
+      const part=Math.min(1,(time-begin)/length);
+      if (part>=1) { finish(); return; }
+      const eased=part*part*(3-2*part);
+      drawAt(from+(destination-from)*eased);
+      animation=requestAnimationFrame(frame);
+    }
+    animation=requestAnimationFrame(frame);
   }
 
-  function build(reset, animate = true) {
-    const { item,values,geometry } = input;
-    model=assemblyModel(item.id,values,geometry,geometry.zones);
-    if (!model?.panels?.length) { show(false); return; }
-    updateArtwork(geometry.artwork);
+  function advance() {
+    if (!playing||!active) return;
+    const destination=Math.min(last(),Math.floor(position)+1);
+    go(destination,true,()=>{
+      if (destination===last()) { stop(); updateControls(); return; }
+      timer=setTimeout(advance,motion.matches ? 600 : 240);
+    });
+  }
+
+  function start(delay = 160) {
+    if (!model||!last()) return;
+    stop();
+    if (position===last()) { step=0; drawAt(0); }
+    playing=true;
+    updateControls();
+    timer=setTimeout(advance,delay);
+  }
+
+  function createDomPanels() {
     const parents=new Map();
     rig.replaceChildren();
-    entries=model.panels.map((panel,index)=>{
+    for (const entry of entries) {
+      const {panel}=entry;
       const pivot=div('fold-pivot'), face=div('fold-face');
       pivot.dataset.panel=panel.id;
-      if (panel.round||panel.texture?.matrix||(roundType(item.id)&&!panel.id.startsWith('лист-'))) pivot.dataset.round='';
+      if (panel.round||panel.texture?.matrix||(roundType(input.item.id)&&!panel.id.startsWith('лист-'))) pivot.dataset.round='';
+      if (panel.vertices) { pivot.classList.add('fold-facet'); face.style.boxShadow='none'; }
       const printed=panel.texture ? div('fold-print') : undefined;
+      const x=panel.offsetX??0,y=panel.offsetY??0;
       for (const pane of printed ? [face,printed] : [face]) {
         pane.style.width=panel.w+'px'; pane.style.height=panel.h+'px';
-        pane.style.left=(panel.offsetX??0)+'px'; pane.style.top=(panel.offsetY??0)+'px';
+        pane.style.left=x+'px'; pane.style.top=y+'px';
         if (panel.mask ?? panel.clip) pane.style.clipPath=panel.mask ?? panel.clip;
         pivot.append(pane);
       }
       if (panel.tint) face.style.background=panel.tint;
       (parents.get(panel.parent)??rig).append(pivot);
       parents.set(panel.id,pivot);
-      return {panel,pivot,face,printed,index};
+      Object.assign(entry,{pivot,face,printed});
+    }
+  }
+
+  function disposeMesh() {
+    sceneToken++;
+    mesh?.dispose();
+    mesh=undefined;
+    meshPending=false;
+  }
+
+  function build(reset, playOnce=false) {
+    disposeMesh();
+    const { item,values,geometry } = input;
+    model=assemblyModel(item.id,values,geometry,geometry.zones);
+    if (!model?.panels?.length) { show(false); return; }
+    rig.replaceChildren();
+    entries=model.panels.map((panel,index)=>{
+      const x=panel.offsetX??0,y=panel.offsetY??0;
+      return {panel,index,vertices:panel.vertices??[[x,y],[x+panel.w,y],[x,y+panel.h],[x+panel.w,y+panel.h]]};
     });
-    // Use one camera framing through the folds so a flap remains within the viewport while moving.
-    foldEnvelope=model.grade === 'folding' && !motion.matches ? model.steps.slice(1).flatMap((_,index) => {
-      const frame=frameAt(index+1);
-      return [0,.125,.25,.375,.5,.625,.75,.875,1].flatMap(fraction=>projectedCorners(frame,index,fraction));
-    }) : undefined;
-    if (reset) step=0;
-    step=Math.min(step,model.steps.length-1);
+    if (viewedId!==item.id) {
+      viewedId=item.id;
+      [yaw,pitch]=defaultAngles();
+      angle='perspective'; zoom=1;
+    }
+    view.value=angle;
+    step=reset ? 0 : Math.min(step,last());
     $('fold-note').textContent=model.note;
-    showStep(animate);
+    fitTrajectory();
+    function ready() {
+      meshPending=false;
+      showCamera();
+      go(step,false);
+      if (playOnce) start(460);
+    }
+    if (!model.deforming) {
+      updateArtwork(geometry.artwork);
+      createDomPanels();
+      ready();
+      return;
+    }
+    meshPending=true;
+    position=step;
+    updateControls();
+    const token=sceneToken;
+    function fallback() {
+      if (token!==sceneToken) return;
+      const loading=meshPending;
+      disposeMesh();
+      $('fold-note').textContent=model.note+' Доступен упрощённый предпросмотр.';
+      updateArtwork(input.geometry.artwork);
+      createDomPanels();
+      if (loading) ready();
+      else drawAt(position);
+    }
+    import('./assembly-mesh-view.mjs').then(({createMeshView})=>{
+      if (token!==sceneToken||!active) return;
+      mesh=createMeshView(plane,model,fallback);
+      if (!mesh) return;
+      mesh.setArtwork(input.geometry);
+      ready();
+    }).catch(fallback);
   }
 
   function show(on) {
     stop();
-    cancelAnimationFrame(entrance);
     active=on;
     plane.hidden=!on;
     bar.hidden=!on;
     $('drawing-plane').hidden=on;
-    $('drawing-plane').closest('.stage').querySelector('.stage-foot').hidden=on;
-    $('drawing-plane').closest('.stage').querySelector('.zoom').hidden=on;
+    const stage=plane.closest('.stage');
+    stage.querySelector('.stage-foot').hidden=on;
+    stage.querySelector('.zoom').hidden=on;
     $('stage-mode-label').textContent=on ? 'Сборка' : 'Развёртка';
     view.hidden=!on;
+    if (zoomGroup) zoomGroup.hidden=!on;
     toggle.querySelector('span').textContent=on ? 'К развёртке' : caption(input?.item.id);
     toggle.setAttribute('aria-pressed',String(on));
-    if (!on) { onFlat(); return; }
-    yaw=0; pitch=0;
-    build(true, false);
-    if (!active) return;
-    const targetYaw=roundType(input.item.id)?-8:-32,targetPitch=roundType(input.item.id)?-12:-18;
-    endView.hidden=!roundType(input.item.id);
-    view.value='perspective';
-    if (motion.matches || model.grade === 'flat') {
-      if (model.grade !== 'flat') { yaw=targetYaw; pitch=targetPitch; }
-      start();
-    } else {
-      entrance=requestAnimationFrame(() => {
-        entrance=requestAnimationFrame(() => {
-          if (!active) return;
-          yaw=targetYaw; pitch=targetPitch;
-          start(820);
-        });
-      });
-    }
+    if (!on) { disposeMesh(); onFlat(); return; }
+    seamView.hidden=!roundType(input.item.id);
+    build(true,true);
   }
 
-  toggle.addEventListener('click',()=> { if (input?.item.make && input.geometry) show(!active); });
-  progress.addEventListener('input', () => {
-    cancelAnimationFrame(entrance);
-    stop();
-    step=progress.valueAsNumber;
-    showStep(false);
-  });
-  play.addEventListener('click',()=> {
-    cancelAnimationFrame(entrance);
-    if (playing) { stop(); showStep(); }
-    else start();
-  });
-  back.addEventListener('click',()=> {
-    cancelAnimationFrame(entrance);
-    stop(); step=Math.max(0,step-1); showStep();
-  });
-  next.addEventListener('click',()=> {
-    cancelAnimationFrame(entrance);
-    stop(); step=Math.min(model.steps.length-1,step+1); showStep();
-  });
-  function setView(value) {
-    const perspective=roundType(input.item.id) ? [-8,-12] : [-32,-18];
-    const angles={perspective,front:[0,0],back:[180,0],top:[0,-76],seam:[180,-8]};
-    if (!angles[value]) return;
-    cancelAnimationFrame(entrance);
-    [yaw,pitch]=angles[value];
-    moveCamera(true);
+  function zoomBy(factor) {
+    zoom=Math.max(.5,Math.min(2.4,zoom*factor));
+    showCamera();
   }
-  view.addEventListener('change',()=>setView(view.value));
-  $('fold-rotate').addEventListener('click',()=>{ view.value='custom'; yaw=(yaw+45)%360; moveCamera(true); });
+  function fitCamera() { zoom=1; showCamera(); }
+  function orbitTo(target) { angle=target; view.value=target; showCamera(); }
+
+  toggle.addEventListener('click',()=> { if (input?.item.make && input.geometry) show(!active); });
+  progress.addEventListener('input', () => { stop(); go(progress.valueAsNumber,false); });
+  play.addEventListener('click',()=> { if (playing) { stop(); updateControls(); } else start(); });
+  back.addEventListener('click',()=> { stop(); go(Math.max(0,step-1)); });
+  next.addEventListener('click',()=> { stop(); go(Math.min(last(),step+1)); });
+  view.addEventListener('change',()=>{
+    const angles={perspective:defaultAngles(),front:[0,0],back:[180,0],side:[-90,0],top:[0,-76],bottom:[0,76],seam:[180,-8]};
+    if (!angles[view.value]) return;
+    [yaw,pitch]=angles[view.value];
+    orbitTo(view.value);
+  });
+  $('fold-rotate').addEventListener('click',()=> { yaw=(yaw+45)%360; orbitTo('custom'); });
+  zoomIn?.addEventListener('click',()=>zoomBy(1.25));
+  zoomOut?.addEventListener('click',()=>zoomBy(.8));
+  fit?.addEventListener('click',fitCamera);
   plane.addEventListener('keydown',event=>{
+    if (['+','=','-','0'].includes(event.key)) {
+      event.preventDefault();
+      if (event.key==='0') fitCamera();
+      else zoomBy(event.key==='-'?.8:1.25);
+      return;
+    }
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     if (event.key==='ArrowLeft') yaw-=12;
     if (event.key==='ArrowRight') yaw+=12;
-    if (event.key==='ArrowUp') pitch=Math.max(-65,pitch-8);
-    if (event.key==='ArrowDown') pitch=Math.min(45,pitch+8);
-    view.value='custom'; moveCamera();
+    if (event.key==='ArrowUp') pitch=Math.max(-76,pitch-8);
+    if (event.key==='ArrowDown') pitch=Math.min(76,pitch+8);
+    orbitTo('custom');
   });
   plane.addEventListener('pointerdown',event=>{
     if (event.button!==0) return;
@@ -345,12 +398,13 @@ export function setupAssembly({onFlat}) {
   plane.addEventListener('pointermove',event=>{
     if (pointer?.id!==event.pointerId) return;
     yaw+=(event.clientX-pointer.x)*.6;
-    pitch=Math.max(-65,Math.min(45,pitch-(event.clientY-pointer.y)*.4));
+    pitch=Math.max(-76,Math.min(76,pitch-(event.clientY-pointer.y)*.4));
     pointer.x=event.clientX; pointer.y=event.clientY;
-    view.value='custom'; moveCamera();
+    orbitTo('custom');
   });
   plane.addEventListener('lostpointercapture',()=> { pointer=undefined; });
-  new ResizeObserver(()=>moveCamera()).observe(plane);
+  document.addEventListener('visibilitychange',()=> { if (document.hidden&&active&&playing) { stop(); updateControls(); } });
+  new ResizeObserver(showCamera).observe(plane);
 
   return {
     update(item,values,geometry) {
@@ -359,15 +413,17 @@ export function setupAssembly({onFlat}) {
       input={item,values,geometry};
       toggle.disabled=!item.make||!geometry;
       if (!active) toggle.querySelector('span').textContent=caption(item.id);
-      else {
-        endView.hidden=!roundType(item.id);
-        if (endView.hidden&&view.value==='seam') view.value='custom';
-      }
       if (active && toggle.disabled) show(false);
-      else if (active && shapeChanged) { cancelAnimationFrame(entrance); stop(); build(changed,false); }
-      else if (active) {
-        updateArtwork(geometry.artwork);
-        for (const entry of entries) paintFace(entry,!entry.face.hidden);
+      else if (active && shapeChanged) {
+        stop();
+        seamView.hidden=!roundType(item.id);
+        build(changed);
+      } else if (active) {
+        if (mesh) mesh.setArtwork(geometry);
+        else if (!meshPending) {
+          updateArtwork(geometry.artwork);
+          for (const entry of entries) paintFace(entry,!entry.face.hidden);
+        }
       }
     },
   };

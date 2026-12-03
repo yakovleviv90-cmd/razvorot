@@ -1,0 +1,76 @@
+#artwork-design-controls fieldset:has(#artwork-presets) {
+  flex: 0 1 100%;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#artwork-presets {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(5.5rem,31%);
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  align-items: stretch;
+  scrollbar-width: thin;
+}
+#artwork-presets .art-choice {
+  display: grid;
+  grid-template-rows: 47px 1fr;
+  align-items: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 5px;
+  font: inherit;
+  font-size: .75rem;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+#artwork-presets .art-choice > svg {
+  width: 100%;
+  height: 47px;
+  background: var(--panel);
+}
+#artwork-presets .art-choice:focus-visible { outline-offset: -3px; }
+.art-palette-options { flex: 0 1 auto; min-width: 0; max-width: 100%; align-self: end; }
+.art-choices-row .art-palette-options { margin-top: 0; }
+.art-palette-options > summary {
+  min-height: 44px;
+  align-content: center;
+  font-size: .81rem;
+  font-weight: 400;
+  padding: 0 6px;
+  border: 1px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+}
+.art-palette-options[open] { flex-basis: 100%; width: 100%; }
+.art-palette-options[open] > summary { background: var(--panel); }
+.art-palette-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(5.5rem,1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+.art-palette-swatch {
+  display: grid;
+  grid-template-rows: 15px 1fr;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  background: var(--white);
+  text-align: left;
+  font-size: .75rem;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+.art-palette-swatch > svg { width: 100%; height: 15px; }
+.art-palette-swatch[aria-pressed=true] { color: var(--white); background: var(--ink); }
+.art-palette-swatch:hover:not([aria-pressed=true]) { background: var(--panel); }
+.art-palette-swatch:focus-visible { outline-offset: -3px; }

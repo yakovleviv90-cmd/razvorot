@@ -6,6 +6,7 @@ import { importGraphic, importLogo } from './supplier-svg.mjs';
 import { pathData } from './export.mjs';
 import { setupColorEditor } from './print-color-ui.mjs';
 import { projectLimit } from './print-color.mjs';
+import { presetExample } from './artwork-preview.mjs';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -69,9 +70,52 @@ export function paintArtwork(root, artwork, prefix = 'preview-art') {
   root.append(definitions,layer);
 }
 
+function layoutThumbnail(template,id,style) {
+  const svg=vector('svg',{viewBox:'0 0 106 55','aria-hidden':'true'});
+  const {artwork,panes}=presetExample(template,id,style);
+  for (const [index,pane] of panes.entries()) {
+    const {left,top,width,height}=pane.box;
+    if (!(width>0&&height>0)) continue;
+    const scale=Math.min(pane.w/width,53/height);
+    const x=pane.x+(pane.w-width*scale)/2-left*scale, y=1+(53-height*scale)/2-top*scale;
+    const clipId='preset-'+id+'-panel-'+index;
+    const frame=vector('clipPath',{id:clipId});
+    frame.append(vector('path',{d:previewPathData(pane.clip)}));
+    const sample=vector('g',{transform:`translate(${x} ${y}) scale(${scale})`});
+    const outline=vector('path',{d:previewPathData(pane.clip),fill:'#fff',stroke:'#777','stroke-width':'.7','vector-effect':'non-scaling-stroke'});
+    const clipped=vector('g',{'clip-path':`url(#${clipId})`});
+    paintArtwork(clipped,artwork,'preset-'+id+'-'+index);
+    sample.append(frame,outline,clipped);
+    svg.append(sample);
+  }
+  return svg;
+}
+
+function makePaletteOptions() {
+  const details=dom('details',{className:'art-palette-options'});
+  const title=dom('summary',{textContent:'Образцы палитр'});
+  const grid=dom('div',{className:'art-palette-swatches'});
+  for (const style of styles) {
+    const button=dom('button',{type:'button',className:'art-palette-swatch'});
+    button.dataset.style=style.id;
+    const art=vector('svg',{viewBox:'0 0 70 12',preserveAspectRatio:'none','aria-hidden':'true'});
+    for (const [index,role] of ['paper','accent','ink'].entries()) {
+      const x=[0,32,51][index];
+      art.append(vector('rect',{x,y:0,width:[32,19,19][index],height:12,fill:style[role]}));
+    }
+    button.append(art,dom('span',{textContent:style.name}));
+    grid.append(button);
+  }
+  details.append(title,grid);
+  return details;
+}
+
 export function setupArtworkEditor({ update, select, getValues, getValidValues, applyDraft, download, notify }) {
   const projects = new Map();
-  let active, enabled = false, dock = 'catalog';
+  let active, enabled = false, dock = '';
+  const dockWindow = $('workbench-dock');
+  const dockTools = new Map([['catalog','catalog-tab'],['dimensions','dimensions-tab'],['artwork','artwork-mode']]);
+  const dockTitles = { catalog:'Что оформляем?', dimensions:'Размеры', artwork:'Оформление' };
   const panel = $('artwork-settings'), fieldPanel = $('artwork-fields');
   const picker = $('font-picker'), fontOptions = $('font-options'), fontSearch = $('font-search');
   const fontRole=$('artwork-font-role');
@@ -80,35 +124,55 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   let previews = {}, previewsLoading, targets = [], targetSignature = '';
   const get = () => projects.get(active.id);
   const colorEditor=setupColorEditor({get,update,notify,download,palette:()=>styles.find(style=>style.id===get().style)});
+  const paletteOptions=makePaletteOptions(), paletteInput=$('artwork-style');
+  paletteInput.closest('label').after(paletteOptions);
+  paletteOptions.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-style]');
+    if (!button) return;
+    paletteInput.value=button.dataset.style;
+    paletteInput.dispatchEvent(new Event('change'));
+    paletteOptions.open=false;
+    paletteOptions.querySelector('summary').focus({preventScroll:true});
+  });
+
+  function updatePaletteSelection(style) {
+    for (const button of paletteOptions.querySelectorAll('button[data-style]')) {
+      button.setAttribute('aria-pressed',String(button.dataset.style===style));
+    }
+  }
 
   function displayMode() {
-    if (!active?.make) dock='catalog';
+    if (!active?.make && dock !== 'catalog') dock = '';
     if (dock !== 'artwork' && picker.matches(':popover-open')) picker.hidePopover();
     panel.hidden = !active?.make;
     $('workspace').dataset.mode = enabled ? 'artwork' : 'drawing';
     $('artwork-mode').disabled = $('dimensions-tab').disabled = !active?.make;
     $('drawing-mode').setAttribute('aria-pressed',String(!enabled));
-    $('inspector-body').dataset.panel=dock;
-    for (const [id,name] of [['catalog-tab','catalog'],['dimensions-tab','dimensions'],['artwork-mode','artwork']]) {
-      $(id).setAttribute('aria-pressed',String(dock===name));
+    $('inspector-body').dataset.panel = dock;
+    for (const [name,id] of dockTools) {
+      $(id).setAttribute('aria-pressed', String(dock === name));
+      $(id).setAttribute('aria-expanded', String(dock === name));
     }
+    if (dock) {
+      $('dock-heading').textContent = dockTitles[dock];
+      if (!dockWindow.open) dockWindow.show();
+    } else if (dockWindow.open) dockWindow.close();
   }
 
   function renderChoices() {
     const state = get();
     const variants = presetsFor(active.id);
     $('artwork-presets').replaceChildren(...variants.map(({ id,name }) => {
-      const button = dom('button',{ type:'button',className:'art-choice',textContent:' '+name });
-      const structure = vector('svg',{viewBox:'0 0 32 19','aria-hidden':'true'});
-      structure.append(vector('rect',{x:1,y:1,width:30,height:17,fill:'none',stroke:'currentColor'}));
-      structure.append(vector('path',{d:id === 'info' ? 'M4 5h12v2H4z M4 10h10v2H4z M20 5h8v8h-8z' : 'M11 5h10v4H11z M6 12h20v2H6z',fill:'currentColor'}));
-      button.prepend(structure);
+      const button = dom('button',{type:'button',className:'art-choice'});
+      if (id!=='plain') button.append(layoutThumbnail(active,id,state.style));
+      button.append(dom('span',{textContent:name}));
       button.dataset.preset = id;
       button.setAttribute('aria-pressed',String(id === state.preset));
       return button;
     }));
     $('artwork-style').replaceChildren(...styles.map(style => dom('option',{ value:style.id,textContent:style.name })));
     $('artwork-style').value = state.style;
+    updatePaletteSelection(state.style);
     $('artwork-title-scale').value = String(state.titleScale).replace(/^0\./,'.');
     renderSelectedFont();
     $('artwork-tech').checked = state.showTech;
@@ -237,7 +301,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     if (targets.length) renderPlacements();
     $('artwork-blank-note').hidden=!form;
     $('artwork-blank-turn').hidden=!form;
-    $('artwork-title-scale-field').hidden=!['cover-type','cover-wrap','cup-orbit','pouch-story'].includes(preset);
+    $('artwork-title-scale-field').hidden=!['cover-type','cover-wrap','cover-band','framed','emblem','cup-orbit','pouch-story'].includes(preset);
     $('artwork-image-panel').hidden=form;
     $('artwork-blank-turn').replaceChildren(turnButton('Бланк',get().rotations.blank));
   }
@@ -476,6 +540,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   }
 
   function chooseItem(item) {
+    if (item.id !== active?.id) showArtPage('layout');
     active = item;
     if (!active.make) enabled = false;
     if (active.make && !projects.has(active.id)) {
@@ -488,21 +553,49 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
     if (enabled) readPanel();
   }
 
-  function switchDock(target) {
-    dock=target;
-    displayMode();
-    $('inspector-body').scrollTop=0;
+  function showArtPage(page) {
+    $('artwork-design-controls').dataset.currentArtPage = page;
+    for (const control of document.querySelectorAll('.artwork-subtools button')) {
+      control.setAttribute('aria-pressed', String(control.dataset.artPage === page));
+    }
   }
-  $('catalog-tab').addEventListener('click',() => switchDock('catalog'));
-  $('dimensions-tab').addEventListener('click',() => switchDock('dimensions'));
+  document.querySelector('.artwork-subtools').addEventListener('click', event => {
+    const control = event.target.closest('button[data-art-page]');
+    if (control) showArtPage(control.dataset.artPage);
+  });
+
+  function switchDock(target) {
+    if (dock === target) return;
+    dock = target;
+    displayMode();
+    $('inspector-body').scrollTop = 0;
+  }
+  function dismissDock() {
+    const trigger = $(dockTools.get(dock));
+    switchDock('');
+    trigger?.focus({preventScroll:true});
+  }
+  function toggleDock(target) {
+    if (dock === target) dismissDock();
+    else switchDock(target);
+  }
+  $('close-workbench-dock').addEventListener('click', dismissDock);
+  dockWindow.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || picker.matches(':popover-open')) return;
+    event.preventDefault();
+    dismissDock();
+  });
+  $('catalog-tab').addEventListener('click',() => toggleDock('catalog'));
+  $('dimensions-tab').addEventListener('click',() => toggleDock('dimensions'));
   $('drawing-mode').addEventListener('click',() => {
-    enabled=false;
-    if (dock==='artwork') switchDock('dimensions');
+    enabled = false;
+    if (dock === 'artwork') switchDock('');
     displayMode(); update();
   });
   $('artwork-mode').addEventListener('click',() => {
     if (!enabled) readPanel();
-    enabled=true; switchDock('artwork'); update();
+    enabled = true;
+    toggleDock('artwork'); update();
   });
   $('artwork-presets').addEventListener('click',event => {
     const button = event.target.closest('button[data-preset]');
@@ -517,6 +610,11 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
   $('artwork-style').addEventListener('change',event => {
     get().style = event.target.value;
     if (!get().color) $('artwork-color').value = styles.find(style => style.id === get().style).accent;
+    updatePaletteSelection(get().style);
+    for (const button of $('artwork-presets').querySelectorAll('button[data-preset]')) {
+      const preview=button.querySelector('svg');
+      if (preview) preview.replaceWith(layoutThumbnail(active,button.dataset.preset,get().style));
+    }
     colorEditor.render(); update();
   });
   $('artwork-title-scale').addEventListener('change',event=>{ get().titleScale=Number(event.target.value); update(); });
@@ -666,6 +764,7 @@ export function setupArtworkEditor({ update, select, getValues, getValidValues, 
 
   return {
     chooseItem,
+    selectDock: switchDock,
     resetFocus() {
       if (enabled && get().focus) { get().focus=''; update(); return true; }
       return false;
